@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# npm ci installs this hook locally. Reject invalid messages before committing.
+exec "$(git rev-parse --show-toplevel)/scripts/check-commit-msg.sh" \
+  --file "$1"

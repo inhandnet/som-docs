@@ -1,0 +1,21 @@
+{
+  "name": "@inhand/som-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "System on module software and hardware documentation sources",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "validate": "node scripts/check-content.mjs",
+    "test": "node scripts/check-content.mjs && node --test tests/*.test.mjs",
+    "preview": "node scripts/preview.mjs",
+    "prepare": "node scripts/install-hooks.mjs",
+    "check:ci": "node scripts/check-ci.mjs",
+    "package:content": "node scripts/package-release.mjs"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@mdx-js/mdx": "3.1.1"
+  }
+}
