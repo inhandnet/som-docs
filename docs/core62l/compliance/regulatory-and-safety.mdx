@@ -1,0 +1,51 @@
+---
+title: "Regulatory & safety information"
+description: "Power, handling and electrical safety information for Core62L and Core62L-EVM."
+sidebar_position: 49
+---
+
+# Regulatory & safety information
+
+This page lists the power, handling and electrical safety information for the Core62L module and the Core62L-EVM evaluation board.
+
+## Power supply
+
+The module takes 3.3 V DC on `VCC_3V3_MAIN` (J2 pins 1, 3, 5, 7 and 9) and is specified for 3.3 V / 1 A. Power management on the module uses a TPS6521402.
+
+The Core62L-EVM takes 12 V DC through the J5 DC jack. A 2-position terminal block footprint (J4, 3.81 mm) is provided as an alternative power input.
+
+The module is rated for an operating temperature of -25 to 85 °C.
+
+## Signal levels
+
+The module connectors J1 and J2 mix 1.8 V and 3.3 V signals.
+
+:::warning
+Do not apply 5 V to any signal pin. Do not drive a 1.8 V pin with 3.3 V. Use a level shifter where the voltages differ.
+:::
+
+USB data and MIPI DSI are differential pairs, not general-purpose I/O. The ADC0 inputs are analog and use 1.8 V.
+
+On the evaluation board, the J6 and J7 GPIO headers and pin 7 of J8 use 1.8 V logic. Do not apply 3.3 V or 5 V to them.
+
+The debug UART on J3 uses 3.3 V signals. Do not use an RS-232 adapter or 5 V signals, and do not connect the power pin of the USB to serial adapter.
+
+Do not connect 5 V VBUS directly to the USB VBUS sense pins J1.76 and J1.80. Use a resistor divider, as in the USB0 circuit of the Core62L-EVM schematic.
+
+`VDDSHV_SD_IO` (J1.86) is a power output for the MMC1 pull-ups on the carrier board. Do not feed power into it.
+
+## Connecting equipment
+
+:::warning
+Disconnect power before you connect or move a wire, jumper or flat cable.
+:::
+
+Do not connect the reserved pins J2.63, J2.69 and J2.73, and leave the pins marked NC open.
+
+The boot mode pins (J2.34 to J2.48 and J2.52 to J2.66, even pins) are read by the SoC at reset to select the boot device. Circuits on the carrier board must not change their level at that time.
+
+## Installer cards and data loss
+
+:::warning
+Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt. Remove installer cards before normal power-on and store them safely.
+:::

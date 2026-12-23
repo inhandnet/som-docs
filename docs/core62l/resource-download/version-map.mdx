@@ -1,0 +1,92 @@
+---
+title: "Version map"
+description: "Component versions in the Core62L V1.0.0 release and the commands to check them on the board."
+sidebar_position: 61
+---
+
+# Version map
+
+This page lists the component versions in the Core62L SDK V1.0.0 release and shows how to read the running versions on the board.
+
+## Versions in this release
+
+| Component | Version |
+| --- | --- |
+| SDK release | V1.0.0 |
+| Linux kernel | 6.18.38, TI Linux RT |
+| Bootloader | U-Boot 2026.01 (`2026.01-core62l-1.0.0`) |
+| Trusted firmware | TF-A 2.14, OP-TEE 4.10 |
+| Root file system | Debian 13 (trixie), arm64 |
+| Containers | Docker 26.1.5+dfsg1, Docker Compose 2.26.1-4 |
+| Update framework | RAUC |
+| Build toolchain | Arm GNU Toolchain 15.2.Rel1 for AArch64 |
+| Build host | Ubuntu 24.04 LTS (x86_64) |
+
+On the board, BL1 and BL31 report version 2.14.0 on the serial console; see the boot output below.
+
+The firmware version follows the release file name and `/etc/som-release`. The U-Boot version suffix follows the `LOADER_VERSION` setting and defaults to `1.0.0`. The file names of the release downloads carry the same version, for example `Core62L-BURN-V1.0.0-20261223.img.xz`. You can download the release files from [Software and images](/software/).
+
+## Check the versions on the board
+
+Run these commands on the board to read the running versions:
+
+```bash device
+head -n 30 /etc/*-release
+uname -srmo
+docker --version
+docker compose version
+```
+
+The release files show the product, firmware version, build time and Debian version:
+
+```text output
+==> /etc/os-release <==
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.8
+ID=debian
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+
+==> /etc/som-release <==
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+SOM_BUILD_TIME=2026-12-23T03:25:49Z
+SOM_LAYOUT=ab1
+```
+
+The kernel reports:
+
+```text output
+Linux 6.18.38-core62l aarch64 GNU/Linux
+```
+
+The container tools report:
+
+```text output
+Docker version 26.1.5+dfsg1, build a72d7cd
+Docker Compose version 2.26.1-4
+```
+
+## Check the bootloader and the active slot
+
+The first lines on the serial console show the trusted firmware and U-Boot versions, for example:
+
+```text output
+NOTICE:  BL1: v2.14.0(release):12.01.00.05
+U-Boot SPL 2026.01-core62l-1.0.0 (Dec 23 2026 - 03:25:49 +0000)
+```
+
+The full boot log is on the [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/) page. See [Serial console](/docs/core62l/low-level-development/serial-console/) for the connection settings.
+
+To see the active A/B slot and its status, run:
+
+```bash device
+sudo rauc status
+```
+
+On a new installation the output shows `Booted from: rootfs.0 (A)` and slot A with `boot status: good`. Slot B shows `boot status: bad` because it is empty until the first update. See [System updates](/docs/core62l/system-configuration/system-updates/).

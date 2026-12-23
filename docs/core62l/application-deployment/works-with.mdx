@@ -1,0 +1,38 @@
+---
+title: "Works with Core62L"
+description: "Software and interfaces checked on Core62L, and what has not been verified yet."
+sidebar_position: 22
+---
+
+# Works with Core62L
+
+This page lists what has been tested with Core62L and what has not been tested yet. All checked entries come from tests on one Core62L-EVM running firmware V1.0.0. Inclusion does not imply partner certification or official support by another project.
+
+## Checked on Core62L
+
+| Item | What was checked | Guide |
+|---|---|---|
+| Docker Engine 26.1.5+dfsg1 | Version checked only, with `docker --version` on the board. No container was run in this test. | [Containers](/docs/core62l/application-deployment/containers/) |
+| Docker Compose 2.26.1-4 | Version checked only, with `docker compose version` on the board. No container was run in this test. | [Containers](/docs/core62l/application-deployment/containers/) |
+| RS-485 port 1 and port 4, J17 | Loopback wiring on `/dev/ttyS1` and `/dev/ttyS4` at 115200 baud: 20 messages in each direction arrived unchanged | [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/) |
+| CAN `can0` and `can1`, J18 | Loopback wiring at 500 kbit/s: frames sent in both directions arrived unchanged; both controllers stayed in ERROR-ACTIVE state | [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/) |
+| Ethernet `end0` and `end1` | Both links up; `end0` received a DHCP address, `end1` ran on its fixed address 192.168.4.100/24 | [Network](/docs/core62l/core-os/network/) |
+
+The loopback wiring and the test commands for RS-485 and CAN are in [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/). The result of the recorded run:
+
+- RS-485: 20 messages in each direction on `/dev/ttyS1` and `/dev/ttyS4` arrived unchanged.
+- CAN: one frame in each direction between `can0` and `can1` arrived unchanged; both controllers stayed in ERROR-ACTIVE state at `bitrate 500000`.
+
+## Not verified yet
+
+These items are present on the board but have no test record. A detected interface does not prove that it works; see the check scope on [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+| Item | Status |
+|---|---|
+| Wi-Fi and Bluetooth module | `wlan0` is present on the EVM. No connection test record. |
+| Cellular modem, Mini PCIe socket | The modem shows as `ttyUSB5` (`gsm`) in `nmcli device status` but reports `unavailable`. No data connection test. |
+| USB 2.0 host port, J16 | No device test record. |
+| CAN FD | The controllers support CAN FD, but no CAN FD test record exists. Only classical CAN at 500 kbit/s was tested. |
+| LVDS display output and touch | The LVDS connector always reports `connected` on `card0-LVDS-1`, also without a panel; the status only shows that the display driver is loaded. Check the picture on the panel instead. Rendering and touch were not tested. |
+| MIPI DSI on JP1 | The DSI data pins are not connected on the standard EVM. The series resistors are not fitted, and the DSI signals go to the LVDS bridge for J11. Not tested. |
+| Third-party RS-485 and CAN devices | Only loopback wiring was tested. Field devices were not. |

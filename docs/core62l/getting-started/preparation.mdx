@@ -1,0 +1,51 @@
+---
+title: "Preparation"
+description: "What you need before you set up the Core62L-EVK."
+sidebar_position: 3
+---
+
+# Preparation
+
+This page lists what you need before you set up the Core62L-EVK. The kit contains the Core62L module mounted on the Core62L-EVM evaluation board.
+
+## Required items
+
+| Item | Notes |
+| --- | --- |
+| Core62L-EVK | Core62L module on the Core62L-EVM evaluation board |
+| 12 V DC power supply | With a plug that fits the DC jack J5 on the EVM |
+| USB to serial adapter | With 3.3 V signals. Do not use an RS-232 adapter or 5 V signals. |
+| Three jumper wires | For the serial console connection |
+| Ethernet cable | And a router that assigns addresses with DHCP |
+| Computer | With a serial terminal and an SSH client |
+| microSD card | Only needed to install or restore the operating system. See [Choosing a card](#choosing-a-card). |
+
+## Connections and access
+
+The board sets itself up on the first boot, without a serial console and without a restart. The initial account is `debian` with the password `123456`. At the first login the system makes you set a new password. See [First boot](/docs/core62l/getting-started/first-boot/).
+
+| Method | When | Notes |
+| --- | --- | --- |
+| Serial console | Recommended. Shows the installer and boot messages. Not needed if you log in over SSH. | USB to serial adapter on the 3-pin header J3. 115200 baud, 8 data bits, no parity, 1 stop bit (8N1), no flow control. For wiring, see [First boot](/docs/core62l/getting-started/first-boot/). |
+| SSH | Available from the first login (log in with the initial password and change it when prompted) | `debian` is the user name. The first Ethernet port gets an address with DHCP. The second port has the fixed address `192.168.4.100` for a direct cable to your computer. |
+
+## Optional accessories
+
+Prepare these only if you need their functions.
+
+| Accessory | Notes |
+| --- | --- |
+| RTC battery | CR1220 for the battery holder. Keeps the real-time clock running while the board is powered off. |
+| Display | LVDS panel with a 40-pin FPC connection on J11. The EVM supports 1024 x 600 with I2C touch. |
+| Headset | 3.5 mm headset jack J12, TLV320AIC3106 audio codec |
+| USB device | USB 2.0 Type-A host port J16 |
+| Wi-Fi antenna | For the Wi-Fi and Bluetooth module. Connect it to the RF connector J21 on the EVM with the cable to CON1. Without an antenna the module may find no network. See [Network](/docs/core62l/core-os/network/). |
+| Cellular antenna and SIM | For a 4G modem in the Mini PCIe socket. The antenna connects to the RF connector J22; the SIM card goes into the micro SIM slot U35. See [Network](/docs/core62l/core-os/network/). |
+
+## Choosing a card
+
+You need a microSD card only to install or restore the operating system, following [Install the OS](/docs/core62l/getting-started/install-os/).
+
+Any card with 1 GB or more of capacity is large enough. The installer image decompresses to 228 MiB.
+
+Writing the installer image erases the whole card, including files you stored on it before. Back up anything you need first. You do not need to format the card; the writing step replaces everything on it.

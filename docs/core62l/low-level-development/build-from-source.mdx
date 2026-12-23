@@ -1,0 +1,139 @@
+---
+title: "Build from source"
+description: "Build Core62L boot firmware, kernel and firmware images with the SDK."
+sidebar_position: 52
+---
+
+# Build from source
+
+This page builds the Core62L firmware with the SDK. Set up the build host first, as described in [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/). Run the commands from the repository root.
+
+## Build everything
+
+The default build signs the boot chain, the FIT images and the update bundle with the public TI `custMpk` development key. Use the default images for evaluation and development only. Before you ship a product, build with your own keys, as described in [Secure boot & signing keys](/docs/core62l/low-level-development/secure-boot/).
+
+Use a new `OUT` directory for every full build. The build creates it itself and stops if it already exists:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-15.2.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-"
+export RAUC="$PWD/out/rauc/bin/rauc"
+unset BASE KEYS BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
+export OUT="$HOME/som-build-01"
+export VER=V1.0.0 JOBS=4
+bash scripts/build-ab.sh
+(cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
+```
+
+To rebuild only the images after a security policy or root file system change, keep `OUT`, `BASE`, `VER` and any `KEYS` setting, and use a new `BUILD_DIR`:
+
+```bash
+export BUILD_DIR="$HOME/som-images-02"
+export POLICY="$PWD/configs/security.toml"
+bash scripts/build-ab.sh images
+(cd "$BUILD_DIR/package/images" && sha256sum -c SHA256SUMS)
+```
+
+`VER` sets the firmware version. A build that has not been tested on a board contains a `PENDING-VALIDATION.txt` file.
+
+## Build the boot firmware
+
+The full build already includes these steps. Use this section to check boot firmware changes separately. Set `CROSS_COMPILE` first, as in [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/):
+
+```bash
+export OUT="$PWD/out/steps-1"
+export JOBS=4
+mkdir -p "$OUT"
+bash scripts/prepare-dev-inputs.sh "$OUT/fixtures"
+bash scripts/build-atf.sh
+bash scripts/build-optee.sh
+u="$PWD/board-support/ti-u-boot-2026.01+git"
+bash scripts/build-uboot.sh "$u" "$OUT/uboot" AM62L31
+/usr/bin/python3 -I scripts/check-uboot.py "$OUT/uboot" AM62L31
+bash scripts/build-boot.sh
+```
+
+:::warning
+These files are for the standalone SD development image, not for the A/B system that runs on the board. Do not copy them to the board; the board does not boot from them. The loader for the board is built by `build-ab-uboot.sh` and packaged by the full firmware build above.
+:::
+
+| File under `$OUT/boot` | Contents |
+| --- | --- |
+| `tiboot3.bin` | BL1, TI system firmware, board configuration and certificate |
+| `tispl.bin` | BL31, BL32, SPL, TI system firmware, board configuration and certificate |
+| `u-boot.img` | U-Boot, its device tree and FIT hashes |
+
+TF-A initializes the 1 GiB DDR4 module. Changing the Linux memory node alone does not support another memory size.
+
+## Build the kernel
+
+Continue in the same terminal:
+
+```bash
+bash scripts/build-linux.sh
+dtb="$OUT/linux/arch/arm64/boot/dts/ti/k3-am62l3-evm.dtb"
+/usr/bin/python3 -I scripts/check-linux.py "$dtb" AM62L31
+cat "$OUT/linux/include/config/kernel.release"
+```
+
+| File under `$OUT/linux` | Contents |
+| --- | --- |
+| `arch/arm64/boot/Image` | Kernel image |
+| `arch/arm64/boot/dts/ti/k3-am62l3-*.dtb` | Core62L device trees |
+| `modules.order`, `**/*.ko` | Module list and kernel modules |
+
+To check a device tree change only, build the device trees in a separate directory. This output cannot be used to assemble an image:
+
+```bash
+(
+  set -e
+  export OUT="$PWD/out/dtb-only"
+  bash scripts/build-linux.sh dtb
+  /usr/bin/python3 -I scripts/check-linux.py \
+    "$OUT/linux/arch/arm64/boot/dts/ti/k3-am62l3-evm.dtb" AM62L31
+)
+```
+
+## Build output
+
+| File | Purpose |
+| --- | --- |
+| `Core62L-SDFLASH-*.img.xz` | SD card installer. Verifies the board, target and payload, then writes the eMMC. |
+| `Core62L-BURN-*.img` | Initial eMMC user area image. The same image is embedded in SDFLASH. |
+| `Core62L-*.raucb` | Signed update for a system that already uses this A/B layout. |
+| `SHA256SUMS` | Checksums for detecting transfer errors. |
+
+The build verifies the partition table, U-Boot environment, boot certificates, FIT signatures, dm-verity and RAUC contents.
+
+## Write your build to the board
+
+Your build produces the same `Core62L-SDFLASH-*.img.xz` installer as the released image, so writing the card is the procedure in [Install the OS](/docs/core62l/getting-started/install-os/).
+
+### Install on a board that runs the A/B loader
+
+With the default firmware on the board, insert the card and power on with the normal eMMC boot setting. The loader checks the card and starts the flasher.
+
+With your own signing keys this changes: the loader on the board was built with the default keys and rejects your card. U-Boot prints `SDFLASH card not used` and continues from eMMC; nothing is written. Install your build with the boot-mode jumper instead:
+
+1. Disconnect power.
+2. On J10, the 2 x 20 boot-mode header, place a jumper on pins 29 and 30, marked B9. This selects microSD card boot. Leave the other jumpers in place.
+3. Insert the card and power on. Check for `startup: boot medium SD card (mmc1)` and `SDFLASH card; starting the flasher` on the serial console.
+4. Wait for `done:` and `written to the eMMC`.
+5. Disconnect power before you remove the card and the jumper, then power on again.
+
+This jumper method also applies to a blank board or to a board that runs other firmware. Disconnect power before you fit or remove the jumper.
+
+The installer reports the model as `InHand Core62L (core only)` because it runs with SOM hardware only. The installed system reports `InHand Core62L on Core62L-EVM`.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Output or compiler directory already exists | Reuse the compiler. Choose a new `OUT` or `BUILD_DIR` for the build. |
+| Wrong compiler target | Check the full `CROSS_COMPILE` path, including the final hyphen. |
+| Development input is missing or rejected | Check network access, or compare the cached files with the pinned digests. |
+| Kernel option is missing | Check the fragment and the option's dependencies in the generated `linux/.config`. |
+| Device tree, memory or module mismatch | Run a full build with a new `OUT`. |
+| Base archive is rejected | Compare the file name, size and digest with the matching lock file. |
+| Enabled unit list differs | Review the service change, then update `filesystem/debian/enabled-units.list`. |
+| SDFLASH card is ignored | Check the loader version and boot medium on the serial console, then install with the boot-mode jumper as described above. |

@@ -1,0 +1,137 @@
+---
+title: "Network"
+description: "Ethernet, Wi-Fi, Bluetooth and cellular defaults and configuration on Core62L-EVM."
+sidebar_position: 10
+---
+
+# Network
+
+Core62L-EVM has two 10/100 Mbps Ethernet ports, Wi-Fi, Bluetooth and a Mini PCIe socket for a 4G modem. NetworkManager manages all of them. This page shows the defaults, how to check them and how to change them.
+
+## Ethernet
+
+The two RJ45 ports are in the J15 group. Linux names the first port `end0` and the second port `end1`. Default configuration:
+
+| Port | Default configuration |
+| --- | --- |
+| `end0` (first port) | IPv4 DHCP |
+| `end1` (second port) | Static `192.168.4.100/24`, no default route |
+
+Connect `end0` to a router that assigns addresses with DHCP. To give `end0` a static address, replace every address with values for your network:
+
+```bash device
+sudo nmcli connection modify primary ipv4.method manual ipv4.addresses YOUR_ADDRESS/PREFIX ipv4.gateway YOUR_GATEWAY ipv4.dns YOUR_DNS
+sudo nmcli connection up primary
+```
+
+:::note
+Changing the connection on the port your SSH session uses can end the session. Make address changes from the serial console when possible.
+:::
+
+Use the fixed `192.168.4.100` address on `end1` to reach the board directly from a computer without a router. Give your computer an unused address in the same subnet, for example `192.168.4.10` with netmask `255.255.255.0`.
+
+:::note
+If the board has no factory identity record, `end1` gets a random MAC address at each boot and `end0` uses the address stored in the SoC. Boot messages show `Use random MAC address`.
+:::
+
+## Wi-Fi
+
+The board has an RTL8821CS Wi-Fi module on SDIO. Linux names the interface `wlan0`.
+
+Connect the Wi-Fi antenna first. The antenna cable goes to the RF connector J21 on the EVM and snaps onto the board RF connector CON1. Without an antenna the module may find no network. Disconnect the power before you connect or move the antenna cable.
+
+To connect to a network:
+
+```bash device
+sudo nmcli radio wifi on
+sudo nmcli --ask device wifi connect "YOUR_WIFI_SSID" ifname wlan0
+```
+
+Enter the Wi-Fi password at the prompt. The characters are hidden. NetworkManager saves the profile and reconnects after a restart.
+
+## Bluetooth
+
+The Wi-Fi module also provides Bluetooth over UART, and it uses the same J21 antenna. Check the controller:
+
+```bash device
+bluetoothctl show
+```
+
+The boot log shows `hci0` for the RTL8821CS controller. Use `bluetoothctl` to scan and pair with devices.
+
+## Cellular
+
+The Mini PCIe socket U33 accepts a 4G modem. The system supports EC200M, EC200S and EC200G USB modems.
+
+:::warning
+The Mini PCIe socket is supplied with about 3.8 V, not the standard 3.3 V. Use only a modem that accepts about 3.8 V.
+:::
+
+To fit the modem and SIM:
+
+1. Disconnect the 12 V power supply.
+2. Insert the modem into the Mini PCIe socket U33 and fix it in place.
+3. Insert a micro SIM card into the SIM slot U35.
+4. Connect the cellular antenna to the RF connector J22, then reconnect the power.
+
+When a supported modem and a SIM card are present, the connection dials automatically. The APN follows the SIM operator, and Ethernet is preferred over cellular.
+
+:::warning
+Cellular data may cost money. To stop automatic dialing, run:
+
+```bash device
+sudo nmcli connection modify cellular connection.autoconnect no
+```
+:::
+
+To set the APN yourself, run:
+
+```bash device
+sudo nmcli connection modify cellular gsm.auto-config no gsm.apn YOUR_APN
+```
+
+Both settings take effect when you restart the board.
+
+## Check the connection
+
+List the interfaces and their addresses, then check which devices NetworkManager has activated:
+
+```bash device
+ip -br address
+nmcli device status
+```
+
+On a Core62L-EVK running V1.0.0 with `end0` on a DHCP network, these commands print:
+
+```text output
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+end0             UP             192.0.2.97/24 fe80::200:5eff:fe00:5301/64
+end1             UP             192.168.4.100/24
+can0             DOWN
+can1             DOWN
+wlan0            DOWN
+
+DEVICE   TYPE      STATE                   CONNECTION
+end0     ethernet  connected               primary
+end1     ethernet  connected               direct
+lo       loopback  connected (externally)  lo
+wlan0    wifi      disconnected            --
+ttyUSB5  gsm       unavailable             --
+can0     can       unmanaged               --
+can1     can       unmanaged               --
+```
+
+`end0` shows `connected` with a DHCP address when the link is up. `ttyUSB5` shows `unavailable` when no SIM card is inserted. The `can0` and `can1` interfaces are unmanaged by NetworkManager; configure CAN in your application. A link state alone does not prove Internet access; check your route with `ip route`.
+
+![Terminal on Core62L showing both Ethernet ports, Wi-Fi and the cellular modem state](/img/core62l/network-check-6c56.webp)
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `end0` has no address | Check the cable and that the router provides DHCP. |
+| You cannot reach `192.168.4.100` | Give your computer an unused address in the same subnet, such as the example above, and connect the cable to the second RJ45 port. |
+| `wlan0` shows `disconnected` | Check that the Wi-Fi antenna is connected at J21, then run `sudo nmcli radio wifi on` and connect with `sudo nmcli --ask device wifi connect`. |
+| `ttyUSB5` shows `unavailable` | Insert a SIM card into U35 and check that the modem is one of the supported models and accepts about 3.8 V. |
+| The modem is not detected | Check that the modem is seated in U33 and the antenna is on J22. Restart the board. |
+| The board changes IP addresses | `end0` uses DHCP. Set a static address as shown above, or use `end1` at `192.168.4.100`. |

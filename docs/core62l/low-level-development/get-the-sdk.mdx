@@ -1,0 +1,105 @@
+---
+title: "Get the SDK"
+description: "Install the Core62L SDK on an Ubuntu 24.04 build host: packages, toolchain and base root file system."
+sidebar_position: 51
+---
+
+# Get the SDK
+
+The Core62L SDK builds the boot firmware, the Linux kernel and the Debian root file system for the Core62L SOM and the Core62L-EVM carrier. This page prepares a build host for the SDK.
+
+## What is in the SDK
+
+| Directory | Contents |
+| --- | --- |
+| `board-support/` | TF-A, OP-TEE, U-Boot and kernel sources, TI firmware |
+| `configs/` | Kernel fragments and `security.toml` |
+| `filesystem/` | Base package list, system overlay, initramfs, SD installer |
+| `layout/` | A/B partition layout |
+| `rootfs/` | Account setup and standalone SD image files |
+| `scripts/` | Build, image, signing and check entry points |
+| `tests/` | Host tests |
+
+The build entry points are in `scripts/`. The SDK has no top-level Makefile.
+
+## Host requirements
+
+| Item | Requirement |
+| --- | --- |
+| OS | Ubuntu 24.04 LTS (x86_64) |
+| Filesystem | Case-sensitive, with symbolic link support |
+| Paths | No whitespace in the source, tool or output paths |
+| Privileges | Build as a normal user. Package installation and root file system assembly use sudo. |
+
+Use Bash and the system Python. Exit any active Python virtual environment.
+
+## Clone the repository
+
+Changelog generation needs the full Git history, so do not use a shallow clone:
+
+```bash
+git clone https://github.com/inhandnet/Core62L.git
+cd Core62L
+git config --local core.hooksPath .githooks
+git config --local commit.template .github/commit-template.txt
+```
+
+Run the commands on the rest of this page from the repository root.
+
+## Install the host packages
+
+Read the package script before you run it. The second script builds the RAUC 1.13 host tool used for update bundles:
+
+```bash
+cat scripts/ci-prepare-host.sh
+bash scripts/ci-prepare-host.sh
+export RAUC=$(bash scripts/setup-rauc.sh "$PWD/out/rauc")
+```
+
+To reuse RAUC in a new terminal, run `export RAUC="$PWD/out/rauc/bin/rauc"`.
+
+## Install the toolchain
+
+The installer downloads Arm GNU Toolchain 15.2.Rel1 for AArch64 and verifies its SHA-256:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+gcc=$(bash scripts/setup-toolchain.sh "$PWD/out/compiler")
+export CROSS_COMPILE="${gcc%gcc}"
+"${CROSS_COMPILE}gcc" -dumpmachine
+"${CROSS_COMPILE}gcc" -dumpfullversion
+```
+
+The first check prints `aarch64-none-linux-gnu`, the second a 15.2.x version. To reuse the compiler in a new terminal:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-15.2.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-"
+```
+
+:::note
+For an offline install, pass the original Arm archive as the second argument to `setup-toolchain.sh`. For an offline boot build, set `SOM_FIXTURE_CACHE` to a directory with the public inputs listed in `scripts/prepare-dev-inputs.sh`. Both are checked against pinned digests.
+:::
+
+## Download the base root file system
+
+The Debian 13 arm64 base archive `filesystem/debian/debian13-arm64-base.tar.zst` is stored with Git LFS. Download it after cloning:
+
+```bash
+git lfs install --skip-repo
+git lfs pull
+```
+
+If the file is still an LFS pointer, the build stops and tells you to run `git lfs pull`.
+
+## Check the setup
+
+Both tools must respond before you start a build:
+
+```bash
+"${CROSS_COMPILE}gcc" -dumpfullversion
+"$RAUC" --version
+cat filesystem/debian/base.sha256
+```
+
+The compiler prints a 15.2.x version and RAUC prints its version. `base.sha256` is the digest that the build checks the base archive against. On a new terminal, set `PATH`, `CROSS_COMPILE` and `RAUC` again, as in the steps above, before you run any build command.

@@ -1,0 +1,45 @@
+---
+title: "Mechanical"
+description: "Core62L module dimensions, mounting holes, connector stacking height and design files."
+sidebar_position: 42
+---
+
+# Mechanical
+
+This page gives the module outline, mounting holes and connector heights for planning a carrier board and enclosure.
+
+A photo of the module is in [Overview & specifications](/docs/core62l/hardware-development/overview/).
+
+## Dimensions and mounting
+
+| Item | Value |
+|---|---|
+| Board outline | 45 mm x 40 mm |
+| Board thickness | 1.6 mm |
+| Mounting holes | 4 x 2.5 mm diameter |
+| Mounting-hole spacing | 40 mm x 35 mm |
+| Board-to-board connectors | 2 x HRS DF40, 0.4 mm pitch, 2 x 100 pins, 200 pins in total |
+
+:::warning[Reference dimensions only]
+The datasheet states that all dimensions are approximate, for reference only, and must not be used for production or machining. Dimensions can change without notice. Use the datasheet values for space planning only. For the confirmed mechanical drawing of the module, contact us.
+:::
+
+## Connectors and stacking height
+
+| Item | Value |
+|---|---|
+| Module connector | 2 x HRS DF40C-100DP-0.4V, 0.4 mm pitch |
+| Carrier board connector | 2 x HRS DF40HC(3.0)-100DS-0.4V |
+| Mated height | 3 mm |
+
+Allow clearance above and below the module for the 3 mm mated height plus component heights on both boards.
+
+## Design files
+
+Download from [Resource download](/docs/core62l/resource-download/):
+
+- EVM dimension drawing, for the connector positions and outline of the Core62L-EVM.
+- EVM STEP 3D model, for enclosure and carrier board fit checks.
+- Core62L datasheet with the module dimension drawing, and the pinout documents.
+
+Use the EVM drawing and STEP model to plan connector cutouts and enclosure fit. The module dimension drawing in the datasheet is for reference only and is not a production drawing; contact us for the confirmed module drawing. The pinout document tells you to take the footprint from the mechanical drawing.

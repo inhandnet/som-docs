@@ -1,0 +1,127 @@
+---
+title: "System updates"
+description: "Installing signed RAUC A/B updates, checking the active slot, automatic rollback, and downgrade limits."
+sidebar_position: 17
+---
+
+# System updates
+
+Core62L uses signed A/B updates with RAUC. An update bundle is written to the inactive slot while the system keeps running. After a reboot, the new slot becomes active; if it fails to start, the board returns to the previous slot automatically.
+
+:::note
+This procedure has not been tested on a board for this release. The steps follow the update scripts in the SDK.
+:::
+
+## Before you start
+
+1. Check the running version:
+
+```bash device
+cat /etc/som-release
+```
+
+```text output
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+SOM_BUILD_TIME=2026-12-23T03:25:49Z
+SOM_LAYOUT=ab1
+```
+
+2. Get the update bundle for Core62L, named `Core62L-<version>.raucb`, for example `Core62L-V1.0.1.raucb`. Download it together with the matching `SHA256SUMS` file and check the bundle against it.
+3. Copy the bundle to the board:
+
+```bash
+scp Core62L-V1.0.1.raucb debian@BOARD_IP:/tmp/
+```
+
+4. Make sure the board has stable power during the update and the following reboot.
+
+The update writes only to the inactive slot, so the running system is not modified while `rauc install` runs.
+
+:::note
+The slot status shown on this page comes from a board running V1.0.0 before its first update. RAUC checks the signature, the product and the version of every bundle with either command below.
+:::
+
+## Install an update
+
+```bash device
+sudo rauc install /tmp/Core62L-V1.0.1.raucb
+sudo reboot
+```
+
+`rauc install` writes the bundle to the inactive slot and reports its result. The new version starts only after the reboot.
+
+Alternatively, run `sudo somctl update /tmp/Core62L-V1.0.1.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
+
+## Check the active version
+
+After the restart, check the slots:
+
+```bash device
+sudo rauc status
+```
+
+```text output
+=== System Info ===
+Compatible:  Core62L
+Variant:
+Booted from: rootfs.0 (A)
+
+=== Bootloader ===
+Activated: rootfs.0 (A)
+
+=== Slot States ===
+o [rootfs.1] (/dev/mmcblk0p5, raw, inactive)
+      bootname: B
+      boot status: bad
+    [boot.1] (/dev/mmcblk0p4, raw, inactive)
+
+x [rootfs.0] (/dev/mmcblk0p3, raw, booted)
+      bootname: A
+      boot status: good
+    [boot.0] (/dev/mmcblk0p2, raw, active)
+
+  [loader.0] (/dev/mmcblk0p1, vfat, inactive)
+```
+
+On a new installation the board runs slot A (`Booted from: rootfs.0 (A)`) and slot B shows `boot status: bad` because it is empty until the first update. After an update, `Booted from` names the new slot and its `boot status` must be `good`.
+
+The new slot is confirmed only when first-boot setup is complete, the mounts work and dm-verity is healthy. U-Boot counts the boots of a new slot. After three boots without confirmation it returns to the previous slot.
+
+`sudo somctl status` shows the firmware version and the RAUC status together:
+
+```bash device
+sudo somctl status
+```
+
+## Rollback
+
+Rollback is automatic. If the new slot cannot be confirmed, the next boot returns to the previous slot after three unconfirmed attempts. No manual command is needed.
+
+The shared loader and the user data are not rolled back. Which data an update keeps is listed in [Where data is kept](/docs/core62l/system-configuration/storage-and-boot/#where-data-is-kept).
+
+## If the update is rejected
+
+`rauc install` reports only `Pre-install handler error` when it refuses a bundle. The reason is written to the status output. Run this first:
+
+```bash device
+sudo somctl status
+```
+
+| What you see | What to do |
+| --- | --- |
+| The bundle version is older than the running version | The default policy rejects downgrades. Install an older version with an SDFLASH installer card instead; see [Downgrade](#downgrade). |
+| The bundle is for another product | Use a bundle built for Core62L. RAUC compares the product in the bundle with the board. |
+| The bundle signature is not trusted | The bundle was signed with different keys than the ones on the board. Use a bundle signed with the keys the board trusts. |
+
+## Downgrade
+
+The default policy rejects firmware older than the running version. `rauc install` and `somctl update` both apply this limit.
+
+:::warning
+To install an older version, write it to the board with an SDFLASH installer card. Starting the board with an accepted installer card erases the eMMC user area. Back up your data first. See [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+:::
+
+The downgrade policy is part of the signed `security.toml` in the image (`[ota]` with `current`, `minimum` or `none`) and is changed with the SDK, not on the device.
+
+The shared loader is replaced only when the bundle has a higher `LOADER_VERSION`.

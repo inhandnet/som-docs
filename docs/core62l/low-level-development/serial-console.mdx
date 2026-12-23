@@ -1,0 +1,101 @@
+---
+title: "Serial console"
+description: "Connect a USB serial adapter to the Core62L-EVM J3 debug UART and read the boot messages at 115200 8N1."
+sidebar_position: 54
+---
+
+# Serial console
+
+The debug UART gives you a local console on the Core62L-EVM. You see boot messages, log in for the first time and watch installs on it. It needs no network.
+
+## Connect the adapter
+
+The debug console is on J3, the 3-pin header marked RX, TX and GND. It is a 3.3 V UART on UART0. Disconnect the 12 V power before wiring.
+
+The data wires cross: board RX goes to adapter TX, and board TX goes to adapter RX. Connect GND to GND. Leave the power pin of the adapter unconnected.
+
+| J3 pin | Board mark | Signal | Adapter pin |
+| --- | --- | --- | --- |
+| 1 | RX | UART0_RX_3V3 | TX |
+| 2 | TX | UART0_TX_3V3 | RX |
+| 3 | GND | GND | GND |
+
+Do not use an RS-232 adapter or 5 V signals. They can damage the board.
+
+A photo of the adapter connected at J3 is on [First boot](/docs/core62l/getting-started/first-boot/).
+
+## Open a terminal
+
+Set 115200 baud, 8 data bits, no parity, 1 stop bit (8N1) and no flow control.
+
+On Linux, use picocom:
+
+```bash
+picocom -b 115200 /dev/ttyUSB0
+```
+
+Replace `/dev/ttyUSB0` with the device name of your adapter. Leave picocom with Ctrl+A, then Ctrl+X.
+
+On Windows, use PuTTY. Select **Connection type: Serial**, enter the COM port of the adapter and **Speed: 115200**, then set **8** data bits, **1** stop bit, parity **None** and flow control **None** under **Connection > Serial**.
+
+Open the terminal before you power the board, so you capture the whole boot.
+
+## Read the boot messages
+
+The console shows the boot in this order: TF-A, U-Boot SPL, U-Boot, the Linux kernel, the system services and the login prompt. This excerpt runs from power-on to the login prompt; `...` marks omitted lines:
+
+```text
+NOTICE:  Booting Trusted Firmware
+NOTICE:  BL1: dram_size: 0x40000000
+NOTICE:  DDR init done
+...
+U-Boot SPL 2026.01-core62l-1.0.0 (Dec 23 2026 - 03:25:49 +0000)
+## Checking hash(es) for config conf-0 ... sha512,rsa4096:custMpk+ OK
+## Checking hash(es) for Image uboot ... sha512+ OK
+Authentication passed
+...
+U-Boot 2026.01-core62l-1.0.0 (Dec 23 2026 - 03:25:49 +0000)
+SoC:   AM62LX SR1.1 HS-FS
+Model: InHand Core62L
+DRAM:  1 GiB
+...
+startup: boot medium eMMC (mmc0)
+startup: mmc0 slot A
+...
+   Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK
+...
+Starting kernel ...
+
+[    0.000000] Machine model: InHand Core62L on Core62L-EVM
+...
+[    5.320877] som-init: slot A rootfs verified (/dev/mmcblk0p3)
+...
+Welcome to Debian GNU/Linux 13 (trixie)!
+...
+Debian GNU/Linux 13 core62l ttyS0
+
+core62l login:
+```
+
+The full boot log and an animated overview of these stages are on [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+
+The first-stage init verifies the root file system before it mounts it; `som-init: slot A rootfs verified` confirms slot A. The kernel messages and the service status stay visible on the console.
+
+The console also shows these messages on a working board:
+
+| Message | Meaning |
+| --- | --- |
+| `low voltage detected, date/time is not reliable until set` | The RTC lost power or was never set. Connect the network and wait for time synchronization. If it returns after a power cycle, check the RTC backup supply. |
+| `Use random MAC address` | The board has no factory identity record. The first Ethernet port uses the SoC address; the second port gets a random address at each boot. |
+| `Fixed dependency cycle(s)` | Information only. The kernel resolved references between display devices. |
+
+Kernel messages can appear on the same line as the `login:` prompt. Press Enter to get a clean prompt.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| No text at all | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and the 115200 8N1 settings. |
+| Garbled characters | Check the baud rate and that the adapter is 3.3 V, not RS-232. |
+| Text appears but you cannot type | Swap the adapter TX and RX wires, and turn flow control off. |
+| No login prompt after the kernel starts | New installations run their setup on the first boot. Wait until `Setup complete` appears on the console; see [First boot](/docs/core62l/getting-started/first-boot/). |

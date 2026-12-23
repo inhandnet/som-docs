@@ -1,0 +1,31 @@
+---
+title: "Next steps"
+description: "Pick your next Core62L task: network, interfaces, containers, SDK builds."
+sidebar_position: 7
+---
+
+# Next steps
+
+Your Core62L-EVK now boots Debian 13 and you can log in. Pick the task that matches your project next.
+
+## Choose your next task
+
+| I want to… | Start here |
+| --- | --- |
+| Configure Ethernet, Wi-Fi or cellular | [Network](/docs/core62l/core-os/network/) — the first Ethernet port uses DHCP by default, the second port has the fixed address 192.168.4.100/24. |
+| Try the board connectors | [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/) — check connector locations, pinouts and signal voltages before wiring. |
+| Read the full module specification | [Overview & specifications](/docs/core62l/hardware-development/overview/) — processor, memory, interfaces and connector details of the Core62L module. |
+| Run the application in a container | [Containers](/docs/core62l/application-deployment/containers/) — the system ships with Docker support. |
+| Install the SDK on your computer | [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/) — repository, host requirements and downloads for the build environment. |
+| Compile the firmware from source | [Build from source](/docs/core62l/low-level-development/build-from-source/) — build boot firmware, the Linux kernel and the system images. |
+| Design a carrier board for the module | [Hardware development](/docs/core62l/hardware-development/) — start with the overview, then the interface and mechanical pages. |
+
+## Check the version you run
+
+Before you plan updates or builds, check what the board runs. `cat /etc/som-release` shows the firmware version, and `uname -r` shows the kernel. Compare with the [Version map](/docs/core62l/resource-download/version-map/) to see which firmware, SDK and image versions belong together.
+
+## Get help
+
+- For common questions, see the [FAQ](/docs/core62l/faq/).
+- For which firmware, SDK and image versions belong to a release, see the [Version map](/docs/core62l/resource-download/version-map/).
+- When you contact support, include the firmware version, what you did, the expected result and the relevant part of the serial console output. Remove passwords and private network details from anything you share.

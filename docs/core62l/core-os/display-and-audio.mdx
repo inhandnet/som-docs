@@ -1,0 +1,70 @@
+---
+title: "Display & audio"
+description: "LVDS display through the SN65DSI83 bridge, TLV320AIC3106 sound and I2C touch on Core62L-EVM."
+sidebar_position: 11
+---
+
+# Display & audio
+
+Core62L outputs video through MIPI DSI. On the Core62L-EVM carrier board, the DSI signal passes through an SN65DSI83 bridge to an LVDS connector, and the TLV320AIC3106 codec provides sound. These features are on the evaluation board; a custom carrier board can use the DSI port differently.
+
+## Connect a display
+
+Connect an LVDS panel to the 40-pin FPC connector J11. The panel in the device tree is the Formike KWH101FL06, a 1024 x 600 LVDS panel. The EVM supports an I2C touch panel over the same FPC assembly.
+
+A different panel needs a device tree change: edit the `panel` node in the EVM device tree and rebuild the image, as described in [Customize the SDK](/docs/core62l/low-level-development/customize/).
+
+Keep the power disconnected while you connect the FPC cable. Insert the cable straight into the connector and lock it before applying the 12 V supply to J5.
+
+## Check the display
+
+After boot, check that the display driver is loaded:
+
+```bash device
+grep -Hs . /sys/class/drm/*/status
+```
+
+On a Core62L-EVM running V1.0.0, this prints:
+
+```text output
+/sys/class/drm/card0-LVDS-1/status:connected
+```
+
+For the LVDS connector this always shows `connected`, also without a panel, because the LVDS bridge reports no hot-plug signal. It only tells you that the display driver is loaded. Whether the panel works, you check by looking at the panel: the picture appears when the kernel starts.
+
+## Sound
+
+The EVM has a 3.5 mm headset jack J12 wired to the TLV320AIC3106 codec. The codec provides headphone playback and microphone capture. Check that the system sees the sound card:
+
+```bash device
+cat /proc/asound/cards
+```
+
+```text output
+ 0 [Core62LEVM     ]: simple-card - Core62L-EVM
+                      Core62L-EVM
+```
+
+Card 0 is the built-in codec.
+
+![Terminal on Core62L showing the LVDS connector status and the sound card](/img/core62l/display-audio-check-0a87.webp)
+
+The V1.0.0 package list does not include `alsa-utils`, so command-line tools such as `aplay`, `arecord` and `alsamixer` are not preinstalled. Play and record from your application through the ALSA library (`libasound2`, which is installed), or install `alsa-utils` yourself as shown in [Using Core OS](/docs/core62l/core-os/using-core-os/#install-debian-packages).
+
+## Touch
+
+The display assembly supports an optional I2C touch panel. The kernel registers a connected touch controller as an input device. List the input devices on the board and look for the touch entry:
+
+```bash device
+cat /proc/bus/input/devices
+```
+
+If no touch entry appears, check that the panel assembly includes the I2C touch option and that the FPC cable is seated at J11.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| No picture on the panel | Power off, reseat the FPC cable at J11, and power on again. Check that the panel matches the supported 1024 x 600 timing. |
+| No sound card in `/proc/asound/cards` | Check the carrier board is a Core62L-EVM; the codec is on the evaluation board. |
+| No touch entry in the input device list | Check that the panel assembly includes the I2C touch option, then power off and reseat the FPC cable at J11. |

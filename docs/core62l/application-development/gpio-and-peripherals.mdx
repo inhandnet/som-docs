@@ -1,0 +1,154 @@
+---
+title: "GPIO & peripherals"
+description: "Use Core62L peripherals from applications: device names, GPIO, RS-485, CAN, I2C, SPI, ADC and access permissions."
+sidebar_position: 24
+---
+
+# GPIO & peripherals
+
+Applications on the Core62L talk to hardware through standard Linux device files. This page lists the device names, shows a minimal example for each interface type on the Core62L-EVM carrier, and explains which access needs `sudo`. For connector positions and the full pin map, see [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+## Find device names
+
+Device names as they appear on a Core62L-EVM with firmware V1.0.0:
+
+| Function | Device node | Location on the EVM |
+|---|---|---|
+| Debug console | `ttyS0` (UART0) | J3, 3-pin header |
+| RS-485 port 1 | `/dev/ttyS1` (UART1) | J17 pins 1A, 1B |
+| RS-485 port 4 | `/dev/ttyS4` (UART4) | J17 pins 4A, 4B |
+| CAN 0 | `can0` (MCAN0) | J18 pins CAN0_H, CAN0_L |
+| CAN 1 | `can1` (MCAN2) | J18 pins CAN2_H, CAN2_L |
+| I2C | `i2c-0` to `i2c-3` | Buses of the module; touch is on `i2c-2` (I2C1) |
+| GPIO | `gpiochip0` to `gpiochip4` | J6, J7, J8 and J10 headers |
+| SPI flash | SPI0 | 4 MB SPI NOR flash on the EVM |
+
+The module has more interfaces than the EVM wires out. Pins are shared through multiplexing, so not all interfaces are available at once.
+
+## GPIO
+
+List the GPIO controllers with `gpiodetect`. The five controllers of the V1.0.0 image and their line counts are shown in [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/). `gpiochip1` is the GPIO0 bank of the processor (`600000.gpio`). The EVM headers map to it as follows:
+
+| Header | Level | Example pins (gpiochip1 offsets) |
+|---|---|---|
+| J6, 8-pin | 1.8 V | pin 1 = 58, pin 2 = 57 |
+| J7, 8-pin | 1.8 V | pin 1 = 4, pin 2 = 3 |
+| J8, 8-pin | 3.3 V, pin 7 is 1.8 V | pin 6 = 79, pin 5 = 123 |
+| J10, 2 x 20 | 3.3 V on even pins | pin 2 = 22, pin 4 = 21 |
+
+You cannot read a line that another process holds with `gpioset`; it reports busy. To check an output, wire two pins together and read from the other pin. For J8, connect pin 6 (`MCASP0_AXR3`, offset 79) to pin 5 (`MMC1_SDWP`, offset 123). Both are 3.3 V GPIO.
+
+![GPIO loopback wiring on J8, pin 6 to pin 5](/img/core62l/gpio-j8-loopback-17ad.webp)
+
+Hold the value on pin 6 in one terminal:
+
+```bash device
+gpioset -c gpiochip1 79=1
+```
+
+Read pin 5 from a second terminal:
+
+```bash device
+gpioget --numeric -c gpiochip1 123
+```
+
+:::note
+This GPIO example has not been run on a board for this release.
+:::
+
+:::warning
+J6 and J7 use 1.8 V logic, and J8 pin 7 is a 1.8 V wake-up input. Do not apply 3.3 V or 5 V to them. J6, J7, J8 and J10 have no ground pin; take ground from J3 pin 3. J10 is not a Raspberry Pi compatible header and has no supply pins. The odd pins of J10 set the boot mode through 1 kΩ resistors; the SDK sets the even pins 2 to 32 as inputs after boot.
+:::
+
+## UART and RS-485
+
+The debug console is `ttyS0` at 115200 8N1. The two RS-485 ports share one 5-position terminal block, J17:
+
+| Pins | Port | Linux device | Transmit direction |
+|---|---|---|---|
+| 1A, 1B | Port 1 | `/dev/ttyS1` (UART1) | Automatic, via the UART1 RTS signal and the kernel RS-485 mode |
+| 4A, 4B | Port 4 | `/dev/ttyS4` (UART4) | Automatic, switched in hardware |
+
+Each port has a 120 Ω termination resistor and 750 Ω bias resistors on the board, so place the board at the end of the bus. Pin 3 is the common ground; the ports are not isolated.
+
+To check both ports, wire a loopback from port 1 to port 4: connect 1A to 4A and 1B to 4B. The GND pins stay open.
+
+![RS-485 loopback wiring on J17](/img/core62l/rs-485-loopback-on-j17-40a0.webp)
+
+Set both ports, send on one port and receive on the other:
+
+```bash device
+stty -F /dev/ttyS1 115200 raw -echo
+stty -F /dev/ttyS4 115200 raw -echo
+(timeout 2 cat /dev/ttyS4 &) ; sleep 0.5; echo "hello from port 1" > /dev/ttyS1
+```
+
+```text output
+hello from port 1
+```
+
+The text appears in the terminal that runs `cat`, which confirms that the automatic transmit direction works. In the recorded test, 20 messages in each direction arrived unchanged.
+
+## CAN
+
+The module has two CAN FD controllers on the EVM. Both start in the `DOWN` state:
+
+```bash device
+ip -details link show type can
+```
+
+```text
+4: can0: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+```
+
+The port marked CAN2 on the terminal block is `can1` in Linux. Each port has a split termination of 2 x 60.4 Ω on the board; place the board at the end of the bus. Pin 3 is the board ground, and the ports are not isolated.
+
+To check both ports, wire a loopback on J18: connect CAN0_H to CAN2_H and CAN0_L to CAN2_L. The GND pins stay open.
+
+![CAN loopback wiring on J18](/img/core62l/can-loopback-on-j18-388a.webp)
+
+Bring both ports up at 500 kbit/s, send one frame in each direction and bring them down again:
+
+```bash device
+sudo ip link set can0 up type can bitrate 500000
+sudo ip link set can1 up type can bitrate 500000
+timeout 2 candump -n 1 can1 & sleep 0.5; cansend can0 123#DEADBEEF; wait
+timeout 2 candump -n 1 can0 & sleep 0.5; cansend can1 321#C0FFEE; wait
+sudo ip link set can0 down; sudo ip link set can1 down
+```
+
+```text output
+  can1  123   [4]  DE AD BE EF
+  can0  321   [3]  C0 FF EE
+```
+
+The received frames appear under the `candump` commands. In the recorded test, both controllers stayed in ERROR-ACTIVE state. The loopback was tested with classical CAN at 500 kbit/s only; CAN FD was not tested.
+
+## I2C and SPI
+
+The board exposes four I2C adapters, `i2c-0` to `i2c-3`; `i2cdetect -l` lists them on your board, and the measured output is in [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/). The Linux bus numbers are shifted by one against the processor I2C numbers:
+
+| Linux bus | Processor I2C | Devices |
+|---|---|---|
+| `i2c-0` | I2C3 | Power-management chip of the module. Do not write to this bus; the `debian` user can write to it without `sudo`. |
+| `i2c-1` | I2C0 | Real-time clock at `0x51`, audio codec at `0x1b` |
+| `i2c-2` | I2C1 | Display connectors J11 and JP1; touch controller at `0x38` |
+| `i2c-3` | I2C2 | LVDS bridge at `0x2c` |
+
+I2C1 is wired to the display connectors J11 and JP1 and is shared between them, so both cannot drive a display at the same time. Check the voltage and address of your device before you write to a bus.
+
+The SDK device tree uses SPI0 for the 4 MB SPI NOR flash on the EVM.
+
+## ADC
+
+The module provides 4 analog input channels at 1.8 V. On the Core62L-EVM, the four channels measure on-board voltages; there is no external connector for them. The raw values of the channels can be read from the IIO device files of the kernel.
+
+## Permissions
+
+The first user `debian` can use serial ports, GPIO, I2C and SPI devices and read logs without `sudo`. Docker is the exception: the user is not in the `docker` group, so container commands need `sudo`. Changing network settings, such as bringing a CAN port up, also needs `sudo`.
+
+## Related pages
+
+- [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/): connector positions and the complete pin map.
+- [Containers](/docs/core62l/application-deployment/containers/): passing these devices into a container.
