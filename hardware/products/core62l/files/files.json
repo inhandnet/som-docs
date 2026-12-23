@@ -1,0 +1,98 @@
+{
+ "schema_version": 1,
+ "board": "core62l",
+ "naming": "<Board>_<type>_V<version>-<YYYYMMDD>.<ext>; the version is the hardware revision, or the document revision for datasheets",
+ "checksums": "SHA256SUMS.txt",
+ "files": [
+  {
+   "category": "datasheet",
+   "title": "Datasheet",
+   "file": "Core62L_datasheet_V1.0-20261222.pdf",
+   "version": "V1.0",
+   "date": "2026-12-22",
+   "bytes": 5824649,
+   "sha256": "4fb6118a24e5beece559bba5e4c0a5b914dbd3ac0f4ea1bafb0cbb4eb479879d"
+  },
+  {
+   "category": "pinout",
+   "title": "Pinout",
+   "file": "Core62L_pinout_V1.0-20261222.pdf",
+   "version": "V1.0",
+   "date": "2026-12-22",
+   "bytes": 145344,
+   "sha256": "c8d145f1f5c939872927859799efe4e2500b272a16fc18a94cdeb026a2a28683"
+  },
+  {
+   "category": "mechanical_drawing",
+   "title": "Mechanical drawing (2D)",
+   "file": "Core62L_mechanical_drawing_V1.0-20261215.pdf",
+   "version": "V1.0",
+   "date": "2026-12-15",
+   "bytes": 5197293,
+   "sha256": "a894bedfba729f80155fb4057acdb30fb0634b0117bb784e1a03da86926ffb2c"
+  },
+  {
+   "category": "evm_schematic",
+   "title": "Evaluation board schematics",
+   "file": "Core62L_evm_schematic_V1.0-20261215.pdf",
+   "version": "V1.0",
+   "date": "2026-12-15",
+   "bytes": 1233749,
+   "sha256": "d053d1878db603cd667c7ff61b41c9794333a74ffb0b156b9c8ddcfdaff26aa1"
+  },
+  {
+   "category": "evm_pinout",
+   "title": "Evaluation board pinout",
+   "file": "Core62L_evm_pinout_V1.0-20261222.pdf",
+   "version": "V1.0",
+   "date": "2026-12-22",
+   "bytes": 150732,
+   "sha256": "f7e3868b29f21a9c9ee2634b641e0fe60e13026bd07fef52f587f321ede91c6e"
+  },
+  {
+   "category": "evm_mechanical_drawing",
+   "title": "Evaluation board mechanical drawing (2D)",
+   "file": "Core62L_evm_mechanical_drawing_V1.0-20261216.pdf",
+   "version": "V1.0",
+   "date": "2026-12-16",
+   "bytes": 466303,
+   "sha256": "94c47ca82dcc523c10b982a0fb83b94e87606a23b49aaf3abcd149d55d9ad093"
+  },
+  {
+   "category": "evm_2d_dxf",
+   "title": "Evaluation board mechanical drawing (DXF)",
+   "file": "Core62L_evm_2d_dxf_V1.0-20261215.zip",
+   "version": "V1.0",
+   "date": "2026-12-15",
+   "bytes": 110958,
+   "sha256": "b398ad1bb08e7dd0e3a7389b2c7f0446f473c009a16ea0679fa9247956cc6db6"
+  },
+  {
+   "category": "evm_3d_model",
+   "title": "Evaluation board 3D model (STEP)",
+   "file": "Core62L_evm_3d_model_V1.0-20261216.stp.zip",
+   "version": "V1.0",
+   "date": "2026-12-16",
+   "bytes": 4231144,
+   "sha256": "5025f8395baa4315f544f7a1bc90abd3acc60da5c0fd932a69d52ebaca79223a"
+  },
+  {
+   "category": "evm_component_placement",
+   "title": "Evaluation board component placement",
+   "file": "Core62L_evm_component_placement_V1.0-20261215.pdf",
+   "version": "V1.0",
+   "date": "2026-12-15",
+   "bytes": 1432050,
+   "sha256": "ef21ffca628384e4256de121f86ea818a8fddd88936433efb9a9ed1c1e661f92"
+  },
+  {
+   "category": "user_manual",
+   "title": "User manual (PDF)",
+   "file": "Core62L_user_manual_V1.0.0-20261223.pdf",
+   "version": "V1.0.0",
+   "date": "2026-12-23",
+   "bytes": 4125575,
+   "sha256": "88dee439d0c4af1df56165a9f6337a3ab2ef05ef3c857a5eb97dd5166e706c65"
+  }
+ ]
+}

@@ -1,0 +1,158 @@
+---
+title: "First boot"
+description: "Connect the Core62L-EVK, log in for the first time and set your own password."
+sidebar_position: 5
+---
+
+# First boot
+
+This page takes you through the first boot of the Core62L-EVK: connect the board, log in for the first time and set your own password. You need the items listed in [Preparation](/docs/core62l/getting-started/preparation/): the kit, a 12 V power supply, a USB to serial adapter with jumper wires, an Ethernet cable and a computer. If the board has no system installed, follow [Install the OS](/docs/core62l/getting-started/install-os/) first.
+
+## Connect the board
+
+Keep the power disconnected. Connect the adapter to the 3-pin header J3 on the EVM. The header is marked RX, TX and GND. The data wires cross:
+
+| J3 on the board | Adapter |
+| --- | --- |
+| RX | TX |
+| TX | RX |
+| GND | GND |
+
+![Wiring the USB to serial adapter to the debug UART J3 on the Core62L-EVM](/img/core62l/core62l-evm-j3-to-usb-serial-adapter-a87a.webp)
+
+Do not connect the power pin of the adapter. Do not use an RS-232 adapter or 5 V signals.
+
+Open a serial terminal at 115200 baud, 8 data bits, no parity, 1 stop bit (8N1) and no flow control. For example, on Linux:
+
+```bash
+picocom -b 115200 /dev/ttyUSB0
+```
+
+Connect the first Ethernet port to your router. It is the RJ45 port next to the CAN terminal block J18. Linux names it `end0` and it gets an address with DHCP.
+
+## Power on
+
+Remove any SDFLASH installer card before you turn on the power.
+
+:::warning
+An SDFLASH card erases the eMMC when the board starts with the card inserted.
+:::
+
+Connect the 12 V supply to J5. Two LEDs next to the marking D12 show the state: the lower red LED lights while the board has power, and the upper green LED is the status LED. Boot messages appear in the serial terminal.
+
+While it boots, the board sets itself up. The serial console shows the progress, generates the SSH host keys and prints the fingerprint of the ED25519 key, then finishes with:
+
+```text
+You will be asked for a new password at the first login.
+256 SHA256:<fingerprint> root@core62l (ED25519)
+
+Setup complete. Starting the system. Log in as debian on this console or over SSH.
+```
+
+Note the fingerprint. You compare it when you first connect over SSH.
+
+Wait for the login prompt. Kernel messages can appear on the same line, so press Enter if you do not see it clearly.
+
+```text
+core62l login:
+```
+
+## Set the first password
+
+The initial account is `debian` and the initial password is `123456`. Until you change the password, it gives no shell: at the first login, on the serial console or over SSH, the system makes you set a new password.
+
+1. At the login prompt, enter `debian`.
+2. Enter the initial password `123456`. The system asks for the current password again.
+3. Enter the initial password once more.
+4. Enter your new password. Use at least 12 characters from three of these classes: lowercase letters, uppercase letters, digits and symbols. Do not repeat one character more than three times in a row, and avoid dictionary words. The characters are not shown.
+5. Enter the new password again.
+
+Over SSH, the connection closes after the change. Connect again with the new password, as shown here:
+
+![First SSH login with the initial password, forced password change and second login with the new password](/img/core62l/ssh-first-login-c776.webp)
+
+:::warning
+The initial password is public, and whoever logs in first sets the new password. Complete the first login on a direct connection or a trusted network, or set your own password in `sysconfig.txt` before you install, as described in [Install the OS](/docs/core62l/getting-started/install-os/).
+:::
+
+## Log in
+
+### On the serial console
+
+At the `core62l login:` prompt, enter `debian` and your password. You get a shell as `debian@core62l`. The first time, the password change above happens before you get the shell.
+
+### With SSH
+
+On your computer, replace `BOARD_IP` with the IP address of `end0`, without `/24`:
+
+```bash
+ssh debian@BOARD_IP
+```
+
+Find the address on the serial console:
+
+```bash device
+ip -br address
+```
+
+The third column of the `end0` line is the address, for example `192.0.2.97/24`. If it is empty, check that the cable is in the port next to J18 and that the router provides DHCP.
+
+On the first connection, compare the host key fingerprint with the one shown on the serial console, then enter `yes`. At the first login, the system makes you change the password before you get a shell; over SSH the connection then closes and you log in again with the new password.
+
+### Without a router
+
+The second Ethernet port has the fixed address `192.168.4.100/24`. Connect it directly to your computer, set the computer to `192.168.4.10` with netmask `255.255.255.0`, then run:
+
+```bash
+ssh debian@192.168.4.100
+```
+
+## Check your setup
+
+Check the firmware version:
+
+```bash device
+cat /etc/som-release
+```
+
+On V1.0.0 it reports `SOM_VERSION=V1.0.0`. The full output is in [Using Core OS](/docs/core62l/core-os/using-core-os/#identify-the-software).
+
+Check the kernel:
+
+```bash device
+uname -r
+```
+
+```text output
+6.18.38-core62l
+```
+
+Check that the board runs slot A of the A/B layout:
+
+```bash device
+sudo rauc status
+```
+
+On a new installation this shows `Booted from: rootfs.0 (A)` with slot A `good`. What the output means, including why slot B shows `bad` on a new board, is explained in [System updates](/docs/core62l/system-configuration/system-updates/).
+
+For more status commands and the full outputs, see [Board checks](/docs/core62l/low-level-development/board-checks/).
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| No text in the serial terminal | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and the 115200 8N1 settings. |
+| Text appears but you cannot type | Connect adapter TX to board RX, and turn off flow control. |
+| The new password is rejected | Use at least 12 characters and three character classes. Do not repeat one character more than three times in a row, and avoid dictionary words. |
+| The account is locked after failed logins | Five wrong passwords within 15 minutes lock login for that account for 10 minutes. Wait 10 minutes, or have an administrator run `sudo faillock --user NAME --reset`. |
+| Warnings like `setlocale: LC_CTYPE: cannot change locale` when logging in over SSH | Harmless. The image only ships the C and C.utf8 locales; commands still work. |
+| The system asks for the current password again | Enter the initial password `123456` the second time, then set your new password. |
+| SSH closes right after the password change | This is expected. Connect again and log in with the new password. |
+| SSH cannot connect at all | Check the IP address of `end0`, or use the fixed address `192.168.4.100` on the second port. |
+| `low voltage detected` in the boot messages | The real-time clock was never set or lost its power. Connect the network and wait for time synchronization. |
+
+## Next steps
+
+- Try the board connectors with the [hardware interfaces guide](/docs/core62l/hardware-development/hardware-interfaces/).
+- Configure the network in [Network](/docs/core62l/core-os/network/).
+- Build your own image with the [Core62L SDK](https://github.com/inhandnet/Core62L).

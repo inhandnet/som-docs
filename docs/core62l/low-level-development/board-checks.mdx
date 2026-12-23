@@ -1,0 +1,124 @@
+---
+title: "Board checks"
+description: "Read-only checks for a Core62L-EVM: version, slots, memory, storage, network and failed services."
+sidebar_position: 56
+---
+
+# Board checks
+
+Use these checks on a new Core62L-EVM to confirm that the system runs as expected. All commands are read-only and run over SSH or the serial console. The outputs below are from a working Core62L-EVM with firmware V1.0.0.
+
+## Check the version
+
+```bash device
+cat /etc/som-release
+```
+
+```text output
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+```
+
+```bash device
+uname -srmo
+```
+
+The kernel version, the build time and how to read every line of `som-release` are in [Using Core OS](/docs/core62l/core-os/using-core-os/).
+
+Confirm the board identifies itself as the EVM carrier:
+
+```bash device
+cat /proc/device-tree/model
+```
+
+```text output
+InHand Core62L on Core62L-EVM
+```
+
+## Check the update slots
+
+```bash device
+rauc status
+```
+
+```text output
+Booted from: rootfs.0 (A)
+```
+
+How to read the slot states, and why slot B shows `bad` on a new installation, is in [System updates](/docs/core62l/system-configuration/system-updates/).
+
+## Check memory and storage
+
+```bash device
+free -h
+```
+
+```text output
+               total        used        free      shared  buff/cache   available
+Mem:           959Mi       128Mi       653Mi       1.2Mi       194Mi       831Mi
+Swap:             0B          0B          0B
+```
+
+List the block devices with `lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT`. The eMMC shows up as a 7.3 G disk; the full partition table is in [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+
+The read-only root file system always shows 100% used; that is expected. Writable data goes to `/userdata`:
+
+```bash device
+df -h /userdata
+```
+
+```text output
+Filesystem          Size  Used Avail Use% Mounted on
+/dev/mmcblk0p8      6.2G   19M  5.9G   1% /userdata
+```
+
+## Check the network
+
+List the interfaces with `ip -br address`. The first Ethernet port has its DHCP address:
+
+```text output
+end0             UP             192.0.2.97/24 fe80::200:5eff:fe00:5301/64
+```
+
+The full listing and how to read it are in [Network, Check the connection](/docs/core62l/core-os/network/).
+
+`end0` is the first Ethernet port with a DHCP address. `end1` is the second port with its fixed address. `can0`, `can1` and `wlan0` stay `DOWN` until you configure them.
+
+## Check the temperature
+
+The command for reading the SoC temperature and how to interpret the value are in [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/).
+
+## Check for failed services
+
+```bash device
+systemctl --failed --no-pager
+```
+
+```text output
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+```
+
+Zero loaded units means all services are fine. Any unit in this list needs attention before you deploy the board.
+
+For an annotated terminal with these read-only checks, see [Using Core OS](/docs/core62l/core-os/using-core-os/).
+
+## Interface checks
+
+The commands above show that the system detects the interfaces. They do not prove that an interface works with your wiring. For CAN, RS-485, USB, display and audio, wire the device first and run the test for that interface:
+
+- CAN: `ip -details link show type can` lists `can0` and `can1`; both show `can state STOPPED` until you configure them. See [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+- I2C: `i2cdetect -l` lists the buses; the EVM has `i2c-0` to `i2c-3`.
+- Display: `grep -Hs . /sys/class/drm/*/status` lists the LVDS connector. The status line reads `connected` whenever the display driver is loaded, also without a panel; it does not tell you whether a panel is attached. Check the panel itself for an image. See [Display & audio](/docs/core62l/core-os/display-and-audio/).
+- Audio: `cat /proc/asound/cards` lists the `Core62L-EVM` sound card.
+- Serial ports: the system creates `ttyS0` to `ttyS11` except `ttyS7`, plus the cellular modem ports `ttyUSB0` to `ttyUSB5`. Only `ttyS0`, `ttyS1` and `ttyS4` have hardware behind them; `ttyS7` is used by the Bluetooth module. The full list with the connectors is in [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+## What to include in a support request
+
+When you contact support about a board, include:
+
+1. The output of `cat /etc/som-release` and `rauc status`.
+2. The output of `systemctl --failed --no-pager`.
+3. The serial console log from power-on to the failure.
+4. What you connected to the board, and what you expected to happen.

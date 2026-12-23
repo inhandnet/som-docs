@@ -1,0 +1,75 @@
+---
+title: "Watchdog & RTC"
+description: "The external GPIO watchdog with its 30-second timeout, the PCF8563 real-time clock with CR1220 backup, and NTP synchronization."
+sidebar_position: 18
+---
+
+# Watchdog & RTC
+
+Core62L has an external hardware watchdog and a real-time clock with a backup battery holder on the EVM. This page explains how they work, how to check them and what the time-related boot messages mean.
+
+## Watchdog
+
+The watchdog is an external GPIO watchdog. The kernel sets the timeout to 30 seconds, and the boot firmware services it every 7.5 seconds.
+
+You can confirm that the watchdog is running from the boot messages on the [serial console](/docs/core62l/low-level-development/serial-console/). Both the SPL boot stage and U-Boot print:
+
+```text
+WDT:   Started watchdog with servicing every 7500ms (30s timeout)
+```
+
+The same lines appear in the [full boot log](/docs/core62l/system-configuration/storage-and-boot/) on the Storage & boot page. If the line is missing from the boot output, contact support before relying on the watchdog for your application.
+
+### Watchdog in Linux
+
+After the kernel starts, systemd services the watchdog with the 30-second timeout. Your own program cannot open `/dev/watchdog0` at the same time; the open fails with `Device or resource busy`.
+
+:::note
+To have the watchdog cover your program, let systemd supervise it. Add `WatchdogSec=30` to the `[Service]` section of the unit file. The program must send `WATCHDOG=1` to systemd within this time, for example with `sd_notify(0, "WATCHDOG=1")`. If it stops, systemd restarts the service, and the hardware watchdog still covers the whole system.
+:::
+
+On the Core62L-EVM you can disable the external watchdog with the jumper J9, marked `DIS WTD`, next to the reset buttons. Open: the watchdog stays enabled. Jumper fitted on pins 1 and 2: the watchdog is disabled.
+
+## Real-time clock
+
+The board has two clocks:
+
+| Device | Clock |
+| --- | --- |
+| `rtc0` | PCF8563-compatible real-time clock |
+| `rtc1` | SoC real-time clock |
+
+The Core62L-EVM carrier has a CR1220 battery holder for the real-time clock. Fit a CR1220 battery so the clock keeps running while the board is powered off.
+
+Read the clock with `timedatectl`; the `RTC time` line is the real-time clock:
+
+```bash device
+timedatectl
+```
+
+```text output
+                 RTC time: Wed 2026-12-23 02:24:17
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+```
+
+The full `timedatectl` output is shown in [Using Core OS](/docs/core62l/core-os/using-core-os/).
+
+You do not need to set the real-time clock by hand: it is updated from the synchronized system time. Keep the RTC in UTC, as shown by `RTC in local TZ: no`.
+
+## Time synchronization
+
+The board synchronizes its clock over the network with NTP. On a connected board, `timedatectl` shows `System clock synchronized: yes` and `NTP service: active`.
+
+Check the synchronization state in detail:
+
+```bash device
+chronyc tracking
+date -u
+```
+
+## Boot messages about the clock
+
+| What you see | What it means and what to do |
+| --- | --- |
+| `low voltage detected, date/time is not reliable until set` | The real-time clock lost power or was never set. Connect the board to the network and wait for time synchronization. If the message returns after every power cycle, check the CR1220 battery in the holder. |

@@ -1,0 +1,107 @@
+---
+title: "Containers"
+description: "Run Docker containers and Compose services on Core62L: included versions, first container, persistent data, device access and startup at boot."
+sidebar_position: 20
+---
+
+# Containers
+
+Core62L ships with Docker Engine and Docker Compose. You package your application as a container on your computer, copy or pull it on the board, and run it without installing anything on the system.
+
+![Terminal showing docker --version and docker compose version on Core62L](/img/core62l/containers-on-core62l-615b.webp)
+
+:::note
+The Docker Engine and Docker Compose versions below were checked on a Core62L-EVM running firmware V1.0.0 with `docker --version` and `docker compose version`. The examples in this page are generic Docker usage; pulling images from a registry needs Internet access.
+:::
+
+## What is included
+
+| Tool | Version on the board |
+|---|---|
+| Docker Engine | 26.1.5+dfsg1 |
+| Docker Compose | 2.26.1-4 |
+
+Core62L is an Arm 64-bit (`arm64`, also called `aarch64`) system. Pull images that provide an `arm64` variant. Images built only for `amd64` do not run.
+
+Docker commands need `sudo`. The first user `debian` is not in the `docker` group.
+
+## Run your first container
+
+Run the hello-world test image. It is pulled from Docker Hub on first use, so the board needs Internet access:
+
+```bash device
+sudo docker run --rm hello-world
+```
+
+The message confirms that the Docker client, the daemon and the connection to the registry work. With `--rm`, the container is removed when it exits.
+
+## Use Compose
+
+Compose describes one or more services in a `compose.yaml` file and keeps them running. This example serves a static page with nginx on port 8080:
+
+```bash device
+mkdir -p ~/web/html && cd ~/web
+printf '<h1>Served from Core62L</h1>\n' > html/index.html
+cat > compose.yaml <<'EOF'
+services:
+  web:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+    restart: unless-stopped
+EOF
+sudo docker compose up -d
+sudo docker compose ps
+curl -s http://localhost:8080
+```
+
+`ports` publishes container port 80 on port 8080 of the board, and `volumes` makes the `html` directory available inside the container. From another computer on the network, open `http://BOARD_IP:8080/`.
+
+Run Compose commands in the directory that holds `compose.yaml`:
+
+```bash device
+sudo docker compose logs -f
+sudo docker compose down
+```
+
+## Where data is stored
+
+The root file system is read-only and protected by dm-verity. The writable area is the `userdata` partition, an ext4 partition of 6.4G mounted at `/userdata` (`mmcblk0p8`).
+
+Docker keeps its images, containers and volumes in `/userdata/docker`, so they survive a reboot and a system update.
+
+Anything written inside a container is lost when the container is recreated. Keep application data in a bind mount, for example a folder in your home directory. Check the free space with `df -h /userdata`.
+
+## Access devices from a container
+
+Containers do not see the board's device files by default. Pass the devices a container needs with `--device`:
+
+```bash device
+sudo docker run --rm -it --device /dev/ttyS1 debian:trixie-slim bash
+```
+
+On the host, the `debian` user can already use serial ports, GPIO, I2C and SPI devices without `sudo`; inside a container, access depends on the user in the image. If the container does not run as root, add the matching group with `--group-add`.
+
+The same works for other character devices on the board, such as the I2C, SPI and GPIO device files. See [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/) for the device names. Avoid `--privileged`: it exposes every device and removes most isolation.
+
+## Start at boot
+
+Docker starts at boot once containers exist on the board. With `restart: unless-stopped` in your `compose.yaml`, `docker compose up -d` is enough: the container comes back after every reboot until you stop it with `docker compose down`.
+
+## Troubleshooting
+
+| What you see | What to do |
+|---|---|
+| `permission denied` on the Docker socket | Run the command with `sudo`. The first user is not in the `docker` group. |
+| `Cannot connect to the Docker daemon` | Check the service with `sudo systemctl status docker --no-pager`. |
+| `no matching manifest for linux/arm64` | The image has no Arm 64-bit variant. Pick a multi-architecture image or build your own for `arm64`. |
+| Pulling an image times out | The board cannot reach the registry. Check Internet access and DNS. |
+| A published port is not reachable | Check `sudo docker compose ps` for the port mapping, and check the board address with `ip -br -4 addr`. |
+| The writable area fills up | Remove unused images and containers with `sudo docker system prune`. Keep large data in bind mounts under `/userdata`. |
+| The board behaves oddly after changes | Check for failed services with `systemctl --failed --no-pager`. A healthy board lists `0 loaded units listed.` |
+
+## Related pages
+
+- [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/): device names for `--device`.

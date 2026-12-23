@@ -1,0 +1,96 @@
+---
+title: "Build applications"
+description: "Build applications for Core62L: compile on the board or cross-compile with the SDK toolchain, copy over SSH and run as a service."
+sidebar_position: 26
+---
+
+# Build applications
+
+Compile your application on a computer for the Arm 64-bit target, copy it to the board, and keep it running as a service. Python programs can also run directly on the board.
+
+## Build on the board
+
+The board runs Python 3.13.5 with the `venv` module and pip preinstalled. Create a virtual environment in your home directory and install packages on the board:
+
+```bash device
+python3 -m venv ~/venv
+~/venv/bin/pip install PACKAGE
+```
+
+Your home directory is on the writable layer, so the environment survives a reboot and a firmware update.
+
+You can also keep applications under `/userdata`. A new directory there belongs to root, so create it first with:
+
+```bash device
+sudo install -d -o debian -g debian /userdata/app
+```
+
+The `python3-can`, `python3-libgpiod` and `python3-serial` modules are already installed in the system Python, so you can use CAN, GPIO and serial ports from Python without extra packages.
+
+The image contains no C or C++ compiler. Compile C programs with the SDK cross-compiler on your computer.
+
+## Cross-compile
+
+Install the cross-compiler on your computer and export `CROSS_COMPILE` as described in [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/). Then compile with that prefix:
+
+```bash
+${CROSS_COMPILE}gcc -O2 -o myapp myapp.c
+```
+
+## Copy to the board
+
+SSH is available once the first password is set in [First boot](/docs/core62l/getting-started/first-boot/). Copy the binary from your computer:
+
+```bash
+scp myapp debian@BOARD_IP:~
+```
+
+The home directory is on the writable layer of the board, so the binary stays after a reboot and after a firmware update.
+
+## Debug remotely
+
+The board has `gdbserver` installed. Start it on the board and point it at your program:
+
+```bash device
+gdbserver :2345 ./myapp
+```
+
+On your computer, connect to the board address and port with the gdb of your cross toolchain, using `target remote BOARD_IP:2345`.
+
+## Run as a service
+
+The board uses systemd. To keep the program running in the background and restart it at boot, create a unit file in `/etc/systemd/system/`, then enable and start it:
+
+```bash device
+sudo tee /etc/systemd/system/myapp.service > /dev/null <<'EOF'
+[Unit]
+Description=My application
+
+[Service]
+ExecStart=/home/debian/myapp
+User=debian
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl enable --now myapp.service
+```
+
+`ExecStart` is the command to run, `User=debian` runs it as the first user, and `Restart=on-failure` makes systemd restart it if it exits. The unit starts at boot through `WantedBy=multi-user.target`. Check the result with:
+
+```bash device
+systemctl status myapp.service --no-pager
+```
+
+`systemctl --failed --no-pager` lists any unit that failed at boot.
+
+:::note
+Files you change on the board, including in your home directory, stay on the writable layer after an update, and they hide the updated version of the same system file. Keep your own files there and do not overwrite system files. See [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+:::
+
+## Related pages
+
+- [Containers](/docs/core62l/application-deployment/containers/): run your application as a container instead of a service.
+- [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/): device names your application uses.
+- [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/): clone the SDK repository and install the toolchain.

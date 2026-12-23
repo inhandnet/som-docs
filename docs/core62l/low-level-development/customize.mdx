@@ -1,0 +1,145 @@
+---
+title: "Customize the SDK"
+description: "Adapt the Core62L SDK: device tree, kernel configuration, packages, services, security policy, version and carrier boards."
+sidebar_position: 53
+---
+
+# Customize the SDK
+
+This page changes the Core62L SDK to match your hardware and software needs. Build from source first, as described in [Build from source](/docs/core62l/low-level-development/build-from-source/).
+
+## Change the device tree
+
+The device trees are in `board-support/ti-linux-kernel-6.18.38+git-ti-rt/arch/arm64/boot/dts/ti/`:
+
+| File | Contents |
+| --- | --- |
+| `k3-am62l3-core62l.dtsi` | SOM hardware shared by both device trees |
+| `k3-am62l3-evm.dts` | Complete Core62L-EVM device tree |
+| `k3-am62l3-core62l.dts` | SOM-only device tree used by the SD installer |
+
+The build only compiles and packs `k3-am62l3-evm.dts` and `k3-am62l3-core62l.dts`. A new device tree file that you add is not picked up. Make your changes in these files:
+
+1. Edit `k3-am62l3-evm.dts` directly. Enable only the interfaces that your hardware uses, and remove the nodes that you do not need.
+2. The build check `scripts/check-linux.py` requires the model name `InHand Core62L on Core62L-EVM` and expects the two Ethernet ports, the RTC, the touch controller, USB, SDIO and the display pipeline to be present and enabled. If you remove or change one of them, update the matching check in `scripts/check-linux.py` in the same change.
+3. Check the device trees compile: `bash scripts/build-linux.sh dtb` with the check from the kernel build step.
+4. Rebuild fully with a new `OUT`: `bash scripts/build-ab.sh`.
+5. Test every interface that you changed on your hardware before you ship.
+
+To confirm on the board, read the model that the running system uses:
+
+```bash device
+cat /proc/device-tree/model
+```
+
+```text output
+InHand Core62L on Core62L-EVM
+```
+
+## Change the kernel configuration
+
+The build applies the fragments in this order: `defconfig`, `ti_arm64_prune.config`, `ti_rt.config`, `configs/hardware.config` and `configs/runtime.config`. Put permanent changes in `hardware.config` or `runtime.config`.
+
+1. Add your option to `configs/hardware.config` or `configs/runtime.config`.
+2. Rebuild fully with a new `OUT`: `bash scripts/build-ab.sh`.
+3. Confirm the option is set in the generated `linux/.config`. If it is missing, check the option's dependencies in that file.
+
+## Add packages
+
+Debian packages that are not in the base archive go into a rebuilt base root file system. This needs a separate host with network access, `mmdebstrap` and AArch64 QEMU binfmt:
+
+1. Edit the package list `filesystem/debian/packages.list`.
+2. Build a new base archive on that host:
+
+```bash
+sudo bash filesystem/debian/build.sh "$HOME/som-inputs/new-base.tar.zst"
+```
+
+3. Review the new archive's accounts, permissions, firmware and licenses before you update `base.sha256`. A new archive has a different digest, because Debian packages change over time. Do not change the digest only to pass the check.
+4. Set `BASE` to the new archive and rebuild fully with a new `OUT`: `bash scripts/build-ab.sh`.
+5. Install the image on the board and check the package:
+
+```bash device
+dpkg -l | grep <package>
+```
+
+## Add your own files or services
+
+The build packs `filesystem/overlay/`, `rootfs/enroll` and the kernel modules into the image. Files elsewhere are not included.
+
+1. Add your files under `filesystem/overlay/`. The path inside the overlay is the path on the board: `filesystem/overlay/etc/example.conf` becomes `/etc/example.conf`.
+2. For a service that must start at boot, place a symlink in `filesystem/overlay/etc/systemd/system/multi-user.target.wants/` that points to your unit, and add the same line to `filesystem/debian/enabled-units.list`. If the list does not match the enabled units, the build stops with `enabled units differ ...`.
+3. Rebuild only the images with a new `BUILD_DIR`: `bash scripts/build-ab.sh images`.
+4. Confirm on the board:
+
+```bash device
+systemctl status <service>
+```
+
+## Change the security settings
+
+The policy file is `configs/security.toml`. It is signed as part of the system initramfs.
+
+| Section | Setting | Allowed values |
+| --- | --- | --- |
+| `[ota]` | `rollback` | `current`, `minimum` or `none` |
+| `[ota]` | `minimum` | A version such as `V1.0.0` |
+| `[audit]` | `access` | `true` or `false` |
+| `[ssh]` | `password_login` | `true` or `false`. Test public key and serial login before disabling it. |
+| `[account]` | `min_length` | 12 to 128 |
+| `[account]` | `min_classes` | 3 or 4 |
+| `[account]` | `max_failures` | 1 to 100 |
+| `[account]` | `unlock_seconds` | 1 to 86400 |
+| `[provision]` | `enabled` | `false` by default. See [Secure boot & signing keys](/docs/core62l/low-level-development/secure-boot/). |
+
+Values outside these ranges stop the build.
+
+1. Edit `configs/security.toml`, or keep a local copy and set `POLICY` to it.
+2. Rebuild only the images with a new `BUILD_DIR`:
+
+```bash
+export POLICY="$PWD/configs/security.toml"
+export BUILD_DIR="$HOME/som-images-02"
+bash scripts/build-ab.sh images
+```
+
+3. Confirm on the board:
+
+```bash device
+sudo somctl security
+```
+
+## Set the version
+
+`VER` sets the firmware version, for example `V1.0.0`. `LOADER_VERSION` sets the U-Boot version suffix and defaults to `1.0.0`. Local test builds can add a `-devN` suffix, for example `V1.0.1-dev1`.
+
+A suffix marks a pre-release that is older than the release itself: the update policy treats `V1.0.0-dev1` as older than `V1.0.0` and rejects it on a board that runs `V1.0.0`. Use a higher base version for test builds, for example `V1.0.1-dev1`.
+
+If you change U-Boot or TF-A, raise `LOADER_VERSION` as well. The loader on the board is only replaced when the update bundle has a higher `LOADER_VERSION`; with the same value, the update leaves the old loader in place.
+
+1. Set `VER` (and `LOADER_VERSION` if needed) in the environment of a full build.
+2. Rebuild fully with a new `OUT`.
+3. Confirm on the board:
+
+```bash device
+cat /etc/som-release
+```
+
+```text output
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+SOM_BUILD_TIME=2026-12-23T03:25:49Z
+SOM_LAYOUT=ab1
+```
+
+The U-Boot version also appears in the first lines on the serial console, for example `U-Boot 2026.01-core62l-1.0.0`.
+
+## Adapt to your own carrier board
+
+The SDK targets the Core62L-EVM carrier. Your own carrier board changes the device tree, not the SOM sources:
+
+1. Keep `k3-am62l3-core62l.dtsi` unchanged. It describes the SOM hardware shared by all boards.
+2. Edit `k3-am62l3-evm.dts` in place. Enable only the interfaces that your board connects, and remove the nodes that your board does not use. Do not create a new device tree file; the build and the pack step only use the existing files.
+3. The build check `scripts/check-linux.py` requires the model name and the EVM interfaces listed under *Change the device tree*. Update the matching checks in `scripts/check-linux.py` in the same change, so that the build reflects what your board really has.
+4. Rebuild fully with a new `OUT`.
+5. Confirm on the board with `cat /proc/device-tree/model`, then test every interface that your board uses. A driver or running service does not prove that an interface works. Test each required interface on your carrier board before you ship.

@@ -1,0 +1,69 @@
+---
+title: "Power & thermal"
+description: "Core62L and Core62L-EVM supply requirements, power-up notes and temperature reading."
+sidebar_position: 41
+---
+
+# Power & thermal
+
+This page gives the supply requirements of the Core62L module and the Core62L-EVM carrier board, and shows how to read the board temperature.
+
+## Power supply
+
+### Core62L module
+
+| Item | Value |
+|---|---|
+| Input voltage | 3.3 V DC on VCC_3V3_MAIN |
+| Input current | 3.3 V / 1 A |
+| Input pins | J2 pins 1, 3, 5, 7 and 9 |
+| Power architecture | TPS6521402 |
+
+The module power enters through the board-to-board connectors. A carrier board must supply a regulated 3.3 V to J2 pins 1, 3, 5, 7 and 9. VCC_3V3_SYS_EN (J1.77) is a module output that can switch the carrier 3.3 V rail; on the EVM it switches on the 3.3 V supply of the carrier board circuits.
+
+### Core62L-EVM evaluation board
+
+| Item | Value |
+|---|---|
+| Input voltage | 12 V DC |
+| Input connector | DC jack J5, centre contact positive |
+| Alternative connector | J4, 2-position terminal block footprint, 3.81 mm |
+
+J5 pins 1 and 2 are ground, pin 3 is VIN+ at 12 V. J4 pin 1 is VIN+, pin 2 is ground. J4 and J5 feed the same input, so use only one of them at a time. The J4 terminal block may not be fitted on your board. The board is marked 12V next to J5.
+
+## Power-up notes
+
+1. Remove any SDFLASH installer card before you turn on the power.
+
+:::warning[An SDFLASH card erases the eMMC]
+Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt.
+:::
+
+2. Check the watchdog jumper J9 (marked DIS WTD). Open, the external watchdog stays enabled. A jumper on pins 1 and 2 disables it.
+3. Connect the 12 V supply to J5. Boot messages appear on the debug console.
+4. The default boot source is eMMC. To boot from the microSD card, put a jumper on J10 pins 29 and 30, then remove it after boot. Disconnect power before you fit or remove the jumper.
+
+:::warning[The boot jumper is for the installer card only]
+On V1.0.0 there is no system that runs directly from the card. The card image is the installer, and starting the board with the jumper fitted erases the eMMC user area.
+:::
+
+The reset buttons pull the reset inputs low: SW1 (Cold RST) for a cold reset, SW2 (Warm RST) for a warm reset.
+
+If the boot log shows `low voltage detected, date/time is not reliable until set`, the RTC lost power or was never set. Connect to the network and wait for time synchronization. If the message returns after a power cycle, check the RTC backup supply (CR1220 in holder BT1).
+
+## Read the temperature
+
+The kernel exposes thermal zones in `/sys/class/thermal`. Read the zone type and its temperature:
+
+```bash device
+grep -Hs . /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp
+```
+
+```text
+/sys/class/thermal/thermal_zone0/type:wkup0-thermal
+/sys/class/thermal/thermal_zone0/temp:42693
+```
+
+The `temp` value is in millidegrees Celsius. The zone `wkup0-thermal` is an on-chip sensor reading, not the ambient temperature.
+
+Power consumption figures and a thermal design guide are not published with V1.0. Contact us for power consumption data and thermal design guidance. Size the carrier supply from the module rating of 3.3 V / 1 A plus your carrier circuits.

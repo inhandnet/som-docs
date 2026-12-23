@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "product": "core62l",
+  "routes": [],
+  "assets": [
+    {
+      "source": "hardware/products/core62l/files/Core62L_datasheet_V1.0-20261222.pdf",
+      "target": "downloads/hardware/core62l/Core62L_datasheet_V1.0-20261222.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_pinout_V1.0-20261222.pdf",
+      "target": "downloads/hardware/core62l/Core62L_pinout_V1.0-20261222.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_mechanical_drawing_V1.0-20261215.pdf",
+      "target": "downloads/hardware/core62l/Core62L_mechanical_drawing_V1.0-20261215.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_schematic_V1.0-20261215.pdf",
+      "target": "downloads/hardware/core62l/Core62L_evm_schematic_V1.0-20261215.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_pinout_V1.0-20261222.pdf",
+      "target": "downloads/hardware/core62l/Core62L_evm_pinout_V1.0-20261222.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_mechanical_drawing_V1.0-20261216.pdf",
+      "target": "downloads/hardware/core62l/Core62L_evm_mechanical_drawing_V1.0-20261216.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_2d_dxf_V1.0-20261215.zip",
+      "target": "downloads/hardware/core62l/Core62L_evm_2d_dxf_V1.0-20261215.zip"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_3d_model_V1.0-20261216.stp.zip",
+      "target": "downloads/hardware/core62l/Core62L_evm_3d_model_V1.0-20261216.stp.zip"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_evm_component_placement_V1.0-20261215.pdf",
+      "target": "downloads/hardware/core62l/Core62L_evm_component_placement_V1.0-20261215.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/Core62L_user_manual_V1.0.0-20261223.pdf",
+      "target": "downloads/hardware/core62l/Core62L_user_manual_V1.0.0-20261223.pdf"
+    },
+    {
+      "source": "hardware/products/core62l/files/SHA256SUMS.txt",
+      "target": "downloads/hardware/core62l/SHA256SUMS.txt"
+    }
+  ]
+}

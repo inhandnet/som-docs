@@ -1,0 +1,148 @@
+---
+title: "Install the OS"
+description: "Install Debian 13 on the Core62L eMMC with the SDFLASH SD card installer."
+sidebar_position: 4
+---
+
+# Install the OS
+
+The Core62L stores its system on the 8 GB eMMC. To install or restore the system, you write the SDFLASH installer to a microSD card and start the board with that card. The installer writes the Debian 13 image to the eMMC.
+
+:::warning
+Writing the image erases the whole microSD card. An SDFLASH card also erases the eMMC user area, without a prompt, whenever the board starts with the card inserted. Back up your data before you continue, and store finished installer cards safely.
+:::
+
+## Download the image
+
+Download `Core62L-SDFLASH-V1.0.0-20261223.img.xz` from the [resource download page](/docs/core62l/resource-download/). The checksums are in the `SHA256SUMS` file on the same page. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core62l/resource-download/version-map/). The download page also lists `Core62L-BURN-V1.0.0-20261223.img.xz`. That file is the plain eMMC image for other flashing methods; you do not need it for the SD card installation.
+
+The released images are signed with the public development key from the chip maker. Use them for evaluation and development. Before you ship a product, build images with your own signing keys, as described in [Secure boot & signing keys](/docs/core62l/low-level-development/secure-boot/).
+
+## Check the download
+
+1. Open the release page for the version you downloaded and find the SHA-256 checksum of the image, or use the `SHA256SUMS` file.
+2. Compute the checksum on your computer. On Linux or macOS:
+
+```bash
+sha256sum Core62L-SDFLASH-V1.0.0-20261223.img.xz
+```
+
+On Windows, use PowerShell or the command prompt:
+
+```bash
+certutil -hashfile Core62L-SDFLASH-V1.0.0-20261223.img.xz SHA256
+```
+
+3. Compare the two values. If they differ, download the image again.
+
+## Write the image with Armbian Imager
+
+This is the recommended method. Download Armbian Imager from [imager.armbian.com](https://imager.armbian.com/) and install it. You also need a microSD card reader on your computer.
+
+1. Open Armbian Imager and click **Use Custom Image** at the lower left. Select the image file that you downloaded, then click **Open**.
+
+![Armbian Imager: select Use Custom Image and pick the image file](/img/core62l/armbian-imager-1-select-the-image-c651.webp)
+
+2. In the list of storage devices, select your microSD card. Check its name and size, so that you do not erase another drive.
+
+![Armbian Imager: select the microSD card](/img/core62l/armbian-imager-2-select-the-card-c2f1.webp)
+
+3. Check the summary under **Confirm Selection**, then click **Erase & Flash**. Keep the card connected while the image is written and verified. When **Flash complete!** appears, click **Done**.
+
+![Armbian Imager: write the image and wait for completion](/img/core62l/armbian-imager-3-write-the-card-7f72.webp)
+
+4. Remove the card from the reader.
+
+## Write the image from the Linux command line
+
+You can also write the card from a Linux terminal. Writing erases the whole card.
+
+1. Insert the card and identify the device name. Compare the output before and after inserting the card:
+
+```bash
+lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS
+```
+
+2. Unmount the card. Replace `/dev/sdX` with the whole card device, not a partition. `umount` reports an error if the card is not mounted; ignore it.
+
+```bash
+sudo umount /dev/sdX?*
+```
+
+3. Write the image:
+
+```bash
+xz -dc Core62L-SDFLASH-V1.0.0-20261223.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+sync
+```
+
+4. Remove the card.
+
+## Optional: change the settings on the card
+
+The card already contains a `sysconfig.txt` file in its top folder. After writing, insert the card again, open the `SDFLASH` drive on your computer, and edit the existing `sysconfig.txt` with a text editor. Keep the file name and safely eject the card.
+
+Entries you can set: `user_name`, `user_password`, `user_ssh_key` (one OpenSSH public key), `hostname` and `timezone`. The file contains an example for each entry.
+
+The installer copies the file to the new system, and the system deletes it after the first boot. The card keeps its own copy, so delete the password from the card before you store it or pass it on.
+
+If the file contains a mistake, the whole file is ignored and the default settings apply. The message about the mistake appears only on the serial console.
+
+## Install on the board
+
+Keep the serial console connected, as described in [First boot](/docs/core62l/getting-started/first-boot/). You watch the progress there. These steps apply when the board already runs this A/B system.
+
+1. Disconnect the 12 V power supply.
+2. Remove any other card from the microSD socket, then insert the SDFLASH card.
+3. Reconnect the power. The board boots from eMMC, finds the flasher on the card, and starts writing. This runs on the serial console:
+
+![SDFLASH installation on the serial console](/img/core62l/sdflash-install-1f9d.webp)
+
+4. Keep the power on until a line with `done:` appears, for example `SDFLASH [92s]: done: V1.0.0 written to the eMMC; remove the SD card to restart`. Writing the 432 MiB image took about 90 seconds on our board, then the board waits for you to remove the card.
+5. Remove the card. The board restarts from the eMMC on its own; the serial console shows `SD card removed; restarting from the eMMC`.
+
+Do not power off while `SDFLASH ...` messages are still running.
+
+### If the board has no system or a different system
+
+An empty eMMC, or a board that runs other firmware, ignores the installer card and does not boot from it. In that case, set the boot mode with a jumper:
+
+1. Disconnect the 12 V power supply.
+2. On the 2 x 20 header J10, counting from the end with pins 1 and 2, place a jumper on the 15th pair, pins 29 and 30. Leave the other jumpers in place.
+3. Insert the SDFLASH card and reconnect the power. The serial console shows `Trying to boot from MMC2`, then `startup: boot medium SD card (mmc1)` and `startup: SDFLASH card; starting the flasher`.
+4. Wait for the `done:` line as described above, then disconnect the power **before** you remove the card and the jumper.
+5. Reconnect the power. The board starts from the eMMC with the new system.
+
+## Check the result
+
+After the restart, wait for the login prompt and log in as described in [First boot](/docs/core62l/getting-started/first-boot/). Then check the installed version:
+
+```bash device
+cat /etc/som-release
+```
+
+```text output
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+SOM_BUILD_TIME=2026-12-23T03:25:49Z
+SOM_LAYOUT=ab1
+```
+
+Then check that the board booted from the eMMC with slot A active:
+
+```bash device
+sudo rauc status
+```
+
+On a new installation you should see `Booted from: rootfs.0 (A)` with slot A `good`. What the full output means, including why slot B shows `bad`, is explained in [System updates](/docs/core62l/system-configuration/system-updates/).
+
+## If the installation fails
+
+| What you see | What to do |
+| --- | --- |
+| The board boots the old system and never mentions the flasher | If the board already runs this A/B system, check that the card is fully inserted and holds the SDFLASH image. Look for `startup: SDFLASH card; starting the flasher` in the serial output. If the eMMC is empty or runs other firmware, follow [If the board has no system or a different system](#if-the-board-has-no-system-or-a-different-system). |
+| `SDFLASH card not used` in the serial output | The installer signature was rejected and the board continued from eMMC. Write the card again with the downloaded image. |
+| The install stops with a line containing `FAILED:` | Read the text after `FAILED:`; it says what to do next. If the failure happened before the erase started, the eMMC is unchanged and you can try again. If it happened after the erase, the eMMC is already wiped; write the image to another good card and start again. |
+| The install stops before `done:` without a `FAILED:` line | Keep the power on. If the board lost power, start again from [Install on the board](#install-on-the-board). |
+| No output on the serial console | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and 115200 8N1 settings. |
+| The new system does not start after the restart | Leave the SDFLASH card out of the socket and power cycle the board. An installer card left in erases the eMMC at the next start. |

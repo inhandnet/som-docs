@@ -1,0 +1,190 @@
+---
+title: "Using Core OS"
+description: "Check versions, use writable storage, install packages, manage services, set time, and restart Core OS on Core62L."
+sidebar_position: 9
+---
+
+# Using Core OS
+
+Core OS is Debian 13 (arm64) with the Linux 6.18.38 kernel. The root file system is read-only and protected by dm-verity; your data lives in a writable layer and on separate partitions. This page explains everyday tasks from the terminal. The board has no graphical desktop, so you use the serial console or SSH.
+
+## Identify the software
+
+Before you debug a problem or ask for support, record the versions:
+
+```bash device
+cat /etc/som-release
+grep PRETTY_NAME /etc/os-release
+uname -srmo
+cat /proc/device-tree/model
+```
+
+On a Core62L-EVK running V1.0.0, these commands print:
+
+```text output
+SOM_PRODUCT=Core62L
+SOM_VERSION=V1.0.0
+SOM_BUILD_TIME=2026-12-23T03:25:49Z
+SOM_LAYOUT=ab1
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+Linux 6.18.38-core62l aarch64 GNU/Linux
+InHand Core62L on Core62L-EVM
+```
+
+`sudo somctl status` shows the firmware version and the RAUC A/B slot status together.
+
+![Terminal on Core62L showing the firmware version, kernel, failed services and time synchronization](/img/core62l/software-checks-6b5e.webp)
+
+Check memory and storage with `free -h` and `df -h`.
+
+## Work with files and storage
+
+Keep your own files under your home directory and under `/userdata`. The eMMC is laid out like this:
+
+| Path | What it is | Kept after an update |
+| --- | --- | --- |
+| `/` | Read-only system with a writable overlay | Files you change stay after an update and hide the updated version of the same file |
+| `/home` | Your home directory, in the writable layer | Yes |
+| `/userdata` | User data, ext4 | Yes |
+| `/persist` | Persistent system data | Yes |
+| `/audit` | Audit log partition | Yes |
+| `/tmp` | Memory-backed tmpfs | No, cleared on restart |
+
+The root overlay writes to `/userdata`, so space used by installed files and your data comes from the same partition. Check free space with `df -h /userdata`.
+
+New directories under `/userdata` belong to `root`, so create one before you put files there:
+
+```bash device
+sudo install -d -o debian -g debian /userdata/app
+```
+
+List the storage with:
+
+```bash device
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+```
+
+The full output and what each partition is for are in [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+
+System updates use RAUC A/B slots. An update writes the inactive slot; the writable layer, `/userdata` and `/persist` are not rolled back. See [System updates](/docs/core62l/system-configuration/system-updates/).
+
+## Install Debian packages
+
+The Debian repositories (trixie, trixie-updates and trixie-security) are already configured. Refresh the package index and install a package:
+
+```bash device
+sudo apt-get update
+sudo apt-get install PACKAGE_NAME
+```
+
+Installed packages go into the writable layer on `/userdata` and stay installed after a system update. They use the same space as your own files; check `df -h /userdata`.
+
+For a product, bake the packages you need into a custom image with the SDK instead of installing them on each board. See [Customize the SDK](/docs/core62l/low-level-development/customize/).
+
+## Run administrative commands
+
+The first user is `debian`. Prefix a command with `sudo` when it needs administrator rights:
+
+```bash device
+sudo somctl status
+```
+
+Enter your password when prompted. The characters are not displayed.
+
+The `debian` user can read logs and use serial ports, GPIO, I2C and SPI devices without sudo. The user is not in the `docker` group; Docker administration needs sudo. Account and password settings are covered in [Users & security settings](/docs/core62l/core-os/users-and-security/).
+
+`somctl` is the board tool for status, security and updates:
+
+| Command | What it shows |
+| --- | --- |
+| `sudo somctl status` | Firmware version and RAUC A/B slot status |
+| `sudo somctl security` | Security policy and RAUC certificate fingerprint |
+| `sudo somctl audit` | The last 100 audit records |
+| `sudo somctl update FILE` | Install a `.raucb` update bundle |
+| `sudo somctl efuse show` | eFuse state and the loader signing key |
+
+## Manage services and logs
+
+The board runs systemd. List failed services:
+
+```bash device
+systemctl --failed --no-pager
+```
+
+`0 loaded units listed.` means all services are fine. Inspect one service and read its log for the current boot:
+
+```bash device
+systemctl status SERVICE_NAME --no-pager
+sudo journalctl -u SERVICE_NAME -b -n 100 --no-pager
+```
+
+Press Ctrl+C to stop `journalctl -f` if you follow new messages.
+
+Access events are written to the journal and to `/audit/som.log`; see the audit section in [Users & security settings](/docs/core62l/core-os/users-and-security/#audit-log).
+
+Docker and Docker Compose are installed. Docker starts on first use, or at boot if containers already exist:
+
+```bash device
+docker --version
+docker compose version
+```
+
+Container deployment is covered in [Containers](/docs/core62l/application-deployment/containers/).
+
+## Set the time and time zone
+
+The board keeps time with a PCF8563 real-time clock (`rtc0`) and synchronizes over the network with NTP. Check the clock:
+
+```bash device
+timedatectl
+chronyc tracking
+```
+
+On a board with the time synchronized, `timedatectl` prints:
+
+```text output
+               Local time: Wed 2026-12-23 05:52:25 UTC
+           Universal time: Wed 2026-12-23 05:52:25 UTC
+                 RTC time: Wed 2026-12-23 05:52:26
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+```
+
+A fresh board starts in UTC. To set another time zone, replace `Region/City` with a value from the list:
+
+```bash device
+timedatectl list-timezones
+sudo timedatectl set-timezone Region/City
+```
+
+If boot messages show `low voltage detected, date/time is not reliable until set`, the RTC lost power or was never set. Connect the network and wait for time synchronization. If the message returns after every power cycle, check the RTC backup battery on the carrier board.
+
+## Restart and power off
+
+Save open work first. From a terminal:
+
+```bash device
+sudo reboot
+```
+
+To power the board off:
+
+```bash device
+sudo systemctl poweroff
+```
+
+Wait for shutdown to finish before you disconnect the 12 V supply.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| A command is not found | Check the spelling. Confirm the command exists on your image version. |
+| A service does not start | Run `systemctl status SERVICE_NAME --no-pager` and `sudo journalctl -u SERVICE_NAME -b --no-pager`, then fix the first error. |
+| `apt-get update` fails | Check the network and DNS, and the system time; see [Network](/docs/core62l/core-os/network/). |
+| `/userdata` is full | Use `df -h` and `du` to find large files. The root overlay shares this partition. |
+| A changed system file hides the updated version after an update | Move your change out of the system paths, then remove the file from the writable layer. |
+| `low voltage detected` at every boot | Check the RTC backup supply on the carrier board. |
+| The board does not come back after power off | Remove power, wait a few seconds, and reapply the 12 V supply. |

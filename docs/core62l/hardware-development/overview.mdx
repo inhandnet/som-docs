@@ -1,0 +1,113 @@
+---
+title: "Overview & specifications"
+description: "Core62L module components, evaluation kit contents and links to the hardware guides."
+sidebar_position: 39
+---
+
+# Overview & specifications
+
+Core62L is a low-power, cost-effective system on module based on the TI AM62L31 SoC. It runs Debian 13 on a single Arm Cortex-A53 core and suits HMI, industrial control and edge gateway designs.
+
+![Core62L module, component side](/img/core62l/core62l-top-2300.webp)
+
+## Main components
+
+| Component | Part or value |
+|---|---|
+| SoC | TI AM62L31, single Arm Cortex-A53 @ 1.25 GHz, BGA package |
+| Memory | 1 GB DDR4, upgradeable |
+| Storage | 8 GB eMMC 5.1, upgradeable |
+| Power management | TPS6521402 power architecture |
+| Module power input | 3.3 V / 1 A |
+| Board-to-board connectors | 2 x HRS DF40C-100DP-0.4V, 0.4 mm pitch, 2 x 100 pins, 200 pins in total |
+| Secure boot | Supported |
+
+The display output of the module is one MIPI DSI port with 4 lanes. LVDS panels are supported through a bridge chip on the carrier board. The full specification tables for the module and the evaluation board are at the end of this page.
+
+## Evaluation kit
+
+The Core62L-EVK kit contains a Core62L module mounted on the Core62L-EVM evaluation board. The EVM brings the module interfaces out to standard connectors, so you can evaluate the module without designing a carrier board first:
+
+| Kit item | What it gives you |
+|---|---|
+| Core62L module | The system on module described in this documentation |
+| Core62L-EVM evaluation board | 12 V DC input, dual Ethernet, debug UART, 2 x RS-485, 2 x CAN FD, LVDS display with touch, headset jack, USB host, microSD socket, Wi-Fi/Bluetooth and a Mini PCIe socket for 4G |
+
+![Core62L-EVM evaluation board](/img/core62l/core62l-evm-9571.webp)
+
+The connector locations, pin tables and check commands for the EVM are in [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+## Where to go next
+
+- [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/): connector locations, pin tables, levels and check commands.
+- [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/): supply requirements and the temperature sensor.
+- [Mechanical](/docs/core62l/hardware-development/mechanical/): dimensions, mounting holes and connectors.
+- [Resource download](/docs/core62l/resource-download/): datasheet, pinout documents and firmware files.
+
+## Specifications
+
+| Specification | Value |
+| --- | --- |
+| Processor | TI AM62L, single-core Arm Cortex-A53 @ 1.25 GHz |
+| Memory | 1 GB DDR4 |
+| Storage | 8 GB eMMC 5.1 |
+| Operating system | Debian 13, Linux 6.18 |
+| Interfaces | 3 x CAN FD, 2 x Ethernet, 8 x UART, 2 x USB 2.0, 4 x I2C, 4 x SPI, 1 x MIPI DSI |
+| Dimensions | 45 mm x 40 mm |
+| Power supply | 3.3 V DC |
+| Operating temperature | -25 to 85°C |
+| Applications | HMI, industrial control, edge gateway |
+| Connector | 2 x 100-pin DF40 board-to-board, 0.4 mm pitch |
+| Ethernet | 2 x RGMII/RMII |
+| USB | 2 x USB 2.0 |
+| UART | 8 x UART |
+| CAN | 3 x CAN FD |
+| I2C | 4 x I2C |
+| SPI | 4 x SPI |
+| ADC | 4 x analog input, 1.8 V |
+| GPIO | 20 or more |
+| Display | 1 x MIPI DSI, 4 lanes |
+| Audio | 3 x McASP |
+| SD and SDIO | 2 x MMC, SD 3.0 and SDIO 3.0 |
+| PWM | 3 x ePWM |
+| Capture and encoder inputs | 3 x eCAP, 3 x eQEP |
+| Pin multiplexing | Interfaces share pins, so not all are available at once |
+| Connector part number | HRS DF40C-100DP-0.4V |
+| Carrier board connector | 2 x HRS DF40HC(3.0)-100DS-0.4V, 3 mm mated height |
+| Mounting holes | 4 x 2.5 mm diameter, 40 mm x 35 mm spacing |
+| Board thickness | 1.6 mm |
+
+## Software
+
+| Item | Value |
+| --- | --- |
+| SDK version | V1.0.0 |
+| SDK repository | https://github.com/inhandnet/Core62L |
+| Linux kernel | 6.18.38, TI Linux RT |
+| Bootloader | U-Boot 2026.01 |
+| Trusted firmware | TF-A 2.14, OP-TEE 4.10 |
+| Root file system | Debian 13 (arm64), read-only with a writable layer |
+| System update | Signed A/B updates with RAUC |
+| Container support | Docker |
+| System integrity | Signed boot images and dm-verity |
+| Image installation | SD card installer for the eMMC |
+| Build host | Ubuntu 24.04 LTS (x86&#95;64) |
+
+## Evaluation board
+
+| Item | Value |
+| --- | --- |
+| Board | Core62L-EVM |
+| Kit | Core62L-EVK |
+| Kit contents | Core62L module and Core62L-EVM evaluation board |
+| Power input | 12 V DC, DC jack (J5) |
+| Ethernet | 2 x 10/100 Mbps, RJ45 (J15) |
+| Wireless | Wi-Fi and Bluetooth module, Mini PCIe socket for 4G |
+| USB | 1 x USB 2.0 Type-A host (J16) |
+| Serial ports | 1 x 3.3 V debug UART (J3), 2 x RS-485 (J17) |
+| CAN | 2 x CAN FD, terminal block (J18) |
+| Display | LVDS, 40-pin FPC (J11), 1024 x 600, I2C touch |
+| Audio | 3.5 mm headset jack (J12), TLV320AIC3106 codec |
+| Storage | microSD card socket, 4 MB SPI NOR flash |
+| Expansion | 40-pin boot mode header (J10), 5 x 8-pin headers |
+| RTC | PCF8563-compatible, CR1220 battery holder |

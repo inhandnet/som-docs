@@ -1,0 +1,48 @@
+---
+title: "Hardware revisions"
+description: "Published Core62L document versions and how to identify the board and software."
+sidebar_position: 44
+---
+
+# Hardware revisions
+
+This page lists the published V1.0 documents and shows how to identify your board and its software.
+
+## Published documents
+
+| Document | Version | Note |
+|---|---|---|
+| Core62L Datasheet | V1.0 | Product overview, hardware and software specifications |
+| Core62L pinout | V1.0, issued 2026-12-22 | Module J1/J2 pins, levels, alternate functions, boot mode |
+| Core62L-EVM pinout | V1.0, issued 2026-12-22 | EVM connectors and pin tables, board revision V1.0 |
+| Core62L SDK | V1.0.0 | Firmware images, update bundle and source; see the [SDK repository](https://github.com/inhandnet/Core62L) |
+
+All documents are available from [Resource download](/docs/core62l/resource-download/).
+
+## Identify your board
+
+- The module model is Core62L31: TI AM62L31, single Cortex-A53, 1 GB DDR4, 8 GB eMMC 5.1.
+- The EVM pinout document applies to Core62L-EVM board revision V1.0. The SD-card boot instructions in the SDK apply only to Core62L-EVM V1.0 with the 2 x 20 J10 header; check the carrier documentation if your board differs.
+- Contact us for the location of the board revision marking and how to read it.
+- The installed system reports the carrier in the device tree. On a Core62L-EVM this is `InHand Core62L on Core62L-EVM`; the SD installer, which uses only SOM hardware, reports `InHand Core62L (core only)`.
+
+## Identify the software
+
+Check the firmware version and product:
+
+```bash device
+cat /etc/som-release
+```
+
+The output includes `SOM_PRODUCT=Core62L` and `SOM_VERSION=V1.0.0`. `sudo somctl status` shows the firmware version and the RAUC status together.
+
+Check the operating system and kernel:
+
+```bash device
+grep PRETTY_NAME /etc/os-release
+uname -srmo
+```
+
+The operating system line reads `PRETTY_NAME="Debian GNU/Linux 13 (trixie)"`. The full outputs of both commands are in [Using Core OS](/docs/core62l/core-os/using-core-os/).
+
+The U-Boot version appears in the first lines of the serial console at boot, for example `2026.01-core62l-1.0.0`. Match the firmware version to the image file names in [Resource download](/docs/core62l/resource-download/).

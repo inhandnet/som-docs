@@ -1,0 +1,221 @@
+---
+title: "Secure boot & signing keys"
+description: "How Core62L verifies signed boot images, the default development keys, custom signing keys and device locking."
+sidebar_position: 55
+---
+
+# Secure boot & signing keys
+
+Core62L images are signed. The boot chain, the FIT images and the RAUC update bundle all carry signatures, and the root file system is read-only with dm-verity. This page explains how each stage is verified, which keys the SDK uses by default, how to build with your own keys, and how device locking with eFuses works.
+
+## How the boot chain is verified
+
+At each start, every stage is checked before it runs. The serial console shows the checks:
+
+```text
+## Checking hash(es) for config conf-0 ... sha512,rsa4096:custMpk+ OK
+## Checking hash(es) for Image uboot ... sha512+ OK
+Authentication passed
+```
+
+| Image | Checked by | Key |
+| --- | --- | --- |
+| `tiboot3.bin` (BL1, TI system firmware, board configuration) and `tispl.bin` (BL31, BL32, SPL) | The boot ROM on the chip starts `tiboot3.bin`. On a locked device, the ROM compares the signing key with the key hash fused into the chip (SMPKH). Both files carry the same chip certificate. | Boot key (`custMpk` in the default image) |
+| `u-boot.img` | SPL, which runs from `tispl.bin`, verifies it before it starts U-Boot. | Boot key (`custMpk` in the default image) |
+| System FIT: kernel, device trees, initramfs | U-Boot, before it starts the kernel. | FIT key: `custMpk` in the default image, `som` when you build with your own keys |
+| Root file system | `som-init` in the initramfs verifies the dm-verity root hash of the active slot before it mounts it: `som-init: slot A rootfs verified`. | dm-verity root hash, part of the signed FIT |
+| Update bundle `.raucb` | RAUC checks the signature, the product and the version of every bundle, and rejects firmware older than the running version unless you change the `[ota]` policy. | OTA signing key and certificate |
+
+See [System updates](/docs/core62l/system-configuration/system-updates/) for the update policy.
+
+## Development keys
+
+The SDK is signed with the public TI `custMpk` development key by default. Without `KEYS`, the build uses this key for the boot chain, the FIT images and RAUC. OP-TEE trusted applications use a separate key. The build profile is stored in `${XDG_CACHE_HOME:-$HOME/.cache}/core62l/ti-dev`.
+
+:::warning
+The TI development private key is public and cannot prove who built the firmware. A device locked to the TI key would accept anyone's loader, for ever. Use the default images for evaluation and development only. Before shipping a product, build with your own keys as described below. Never use the TI key for production or eFuse programming.
+:::
+
+## Create your own keys
+
+The SDK stores keys in a directory outside the repository and checks it before every build. Set `KEYS` to your directory and run the check:
+
+```bash
+export KEYS=/path/to/som-keys
+python3 -IB scripts/sdk-security.py check --keys "$KEYS"
+```
+
+| Path under `KEYS` | Purpose |
+| --- | --- |
+| `boot/custMpk.key`, `boot/custMpk.crt` | Boot chain and SPL. RSA-4096, exponent 65537. |
+| `fit/som.key`, `fit/som.crt` | System and installer FIT. Use a separate RSA-4096 pair. |
+| `optee/ta-public.pem` | OP-TEE trusted application public key. RSA-3072 or 4096, exponent 65537. |
+| `ota/signer.key`, `ota/signer.crt`, `ota/keyring.pem` | RAUC signing key, certificate and trusted certificates |
+
+The SDK does not generate production keys. One way to create the files, with the parameters that the check requires:
+
+```bash
+mkdir -p som-keys/boot som-keys/fit som-keys/optee som-keys/ota
+openssl genrsa -out som-keys/boot/custMpk.key 4096
+openssl req -new -x509 -key som-keys/boot/custMpk.key -days 3650 \
+  -subj "/CN=Core62L boot" -out som-keys/boot/custMpk.crt
+openssl genrsa -out som-keys/fit/som.key 4096
+openssl req -new -x509 -key som-keys/fit/som.key -days 3650 \
+  -subj "/CN=Core62L FIT" -out som-keys/fit/som.crt
+openssl genrsa -out som-keys/ota/signer.key 4096
+openssl req -new -x509 -key som-keys/ota/signer.key -days 3650 \
+  -subj "/CN=Core62L OTA" -out som-keys/ota/signer.crt
+cp som-keys/ota/signer.crt som-keys/ota/keyring.pem
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 \
+  -out som-keys/optee/ta.key
+openssl pkey -in som-keys/optee/ta.key -pubout \
+  -out som-keys/optee/ta-public.pem
+```
+
+```bash
+chmod 700 som-keys
+chmod 600 som-keys/boot/custMpk.key som-keys/fit/som.key \
+  som-keys/ota/signer.key som-keys/optee/ta.key
+```
+
+The check enforces these rules:
+
+- Every purpose uses a distinct key. The public TI key must not appear in a custom key directory or OTA trust store.
+- Boot and FIT keys are RSA-4096 with exponent 65537; the TA public key is RSA-3072 or 4096.
+- Certificates must be currently valid, and each certificate must match its private key.
+- Private keys stay outside the source tree with mode 0600 or 0400.
+
+The check does not verify the directory permissions. Set the key directory itself to 0700, as in the commands above.
+
+The tool also provides two helpers: `init-dev` stages a separate TI development profile, and `init-test` creates independent 30-day test credentials. Keep production keys offline and never upload private keys, factory records or a full build output directory.
+
+## Build with your own keys
+
+With `KEYS` set, the build signs the boot chain with your boot key and the FIT with `fit/som.*`; RAUC trusts the certificates in `ota/keyring.pem`. A key change affects the whole chain, so build fully with a new `OUT`:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-15.2.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-"
+export RAUC="$PWD/out/rauc/bin/rauc"
+unset BASE BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
+export KEYS=/path/to/som-keys
+export OUT="$HOME/som-build-keys-01"
+export VER=V1.0.0 JOBS=4
+bash scripts/build-ab.sh
+(cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
+```
+
+An explicitly supplied `KEYS` directory is used as it is; the build does not fall back to the TI development profile. Without `KEYS`, the build uses the TI development profile and requires a plain `VX.Y.Z` or `VX.Y.Z-devN` version.
+
+### Install it on a board
+
+A board that runs the factory firmware, signed with the default key, rejects your installer card: U-Boot prints `SDFLASH card not used` and continues from eMMC. A normal update with your bundle is rejected as well, because both slots share one loader and it checks the FIT key. Install your build with the boot-mode jumper on J10 instead; the steps are in [Build from source, Write your build to the board](/docs/core62l/low-level-development/build-from-source/).
+
+## Lock the device with eFuses
+
+:::danger
+Burning the eFuses is irreversible. A wrong key hash leaves the board unable to boot, for ever. Validate power, reset, device type and recovery on dedicated sample hardware before you lock anything.
+
+After you install provisioning firmware, the board locks itself: it confirms the new slot, reboots and burns the fuses without any confirmation prompt. Every installer card and every update bundle from the same build carries the fuse record, so installing one on any board locks that board. Mark and store these cards and files separately, and never pass them on casually.
+:::
+
+Provisioning is disabled in standard builds. It requires separate approval, a dedicated full build, non-test keys and an external factory record. The TI development profile and the 30-day test credentials cannot provision.
+
+Prepare before you build:
+
+1. Firmware keys of your own, as in the section above. The build and the loader refuse the public TI key.
+2. A local copy of `configs/security.toml` with `[provision] enabled = true`, passed to the build with `POLICY`.
+3. The factory record: the keywriter-lite data for your boot key, as an external file of at most 12 KiB, passed with `FACTORY_RECORD`. The SDK embeds it unmodified as `EFUSE.BIN`. The SDK does not generate this data; create it with TI's keywriter tooling for your boot key, and confirm the exact tool and procedure with InHand support before you use it.
+
+Build a provisioning firmware in a separate full build:
+
+```bash
+unset BASE BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
+export KEYS=/path/to/som-keys
+export POLICY=/path/to/security.toml
+export FACTORY_RECORD=/path/to/efuse.bin
+export OUT="$HOME/som-build-lock-01"
+export VER=V1.0.0 JOBS=4
+bash scripts/build-ab.sh
+```
+
+With `[provision] enabled = true`, the build enables the fuse commands in U-Boot (`CONFIG_SOM_PROVISION`), writes `PROVISION=1` and `FACTORY_SHA256=<record digest>` into the system policy, and puts `EFUSE.BIN` into the `loader` partition and `EFUSE_REQ=2` into the boot environment. The build checks the record first: it must be keywriter-lite data containing an SMPKH, and its key hash must match the key that signs the `tiboot3.bin` of this build. On a mismatch, the build stops and prints the reason, for example `EFUSE.BIN holds key ..., the loader is signed with key ...`. The TI default key is always rejected. A standard build with provisioning disabled must not contain any provisioning code, and fails if it does.
+
+### What happens on the board
+
+| `EFUSE_REQ` | Meaning |
+| --- | --- |
+| `0` | Nothing requested. |
+| `1` | U-Boot burns the fuses at the next boot of a confirmed slot. |
+| `2` | Installed with this firmware. After the first confirmed boot the board checks the record again, sets the request to `1` and restarts by itself. Installing another update or a rollback withdraws the request. |
+
+U-Boot burns only after its own checks at that boot: it re-validates the keywriter-lite data, compares the key against the running `tiboot3.bin`, and refuses the TI default key, whose private part is public. If a check fails, the device does not burn and stays unlocked. If the board cannot disable the programming supply (VPP) after a burn attempt, it stops with `startup: cannot disable VPP; waiting for reset` and waits for a reset.
+
+An update bundle from the same build is only accepted by firmware whose policy allows provisioning; other firmware rejects it. See *What happens on the board* above and the danger note at the start of this section.
+
+### Withdraw a request
+
+```bash device
+sudo efuse cancel
+```
+
+`sudo efuse cancel` withdraws a request as long as U-Boot has not burned the fuses. It sets the request back to `0` and records the withdrawal in the audit log. The window is short: with request `1`, the burn happens at the next boot of a confirmed slot, and with request `2` the board arms the request and reboots on its own. There is no command that undoes a burn.
+
+### See the result
+
+Run `sudo efuse show` after each step; its output and the possible results are described under *Check the state on the board* below. After a successful burn, `Result:` reads `ok`. On a failed attempt it reads an error such as `err:key-mismatch` (the record does not match the running loader) or `err:default-key` (the record holds the TI default key). `efuse show` can also report `EFUSE.BIN: unusable: ...` with the reason.
+
+:::note
+This procedure has not been tested on a board. Try it on a sample first.
+:::
+
+## Update keys on systems in the field
+
+- **RAUC (update bundle key):** first ship an update signed by the old key that trusts both the old and the new certificate. Verify the new signature and rollback behaviour before you remove the old certificate.
+- **FIT key:** both slots share one loader, so a normal update rejects a different FIT public key.
+- **Boot root:** a locked device always requires the key already fused into the chip.
+
+## Check the state on the board
+
+The loader passes the device type to the kernel. A factory-fresh board reports `HS-FS` (unlocked); a locked device reports `HS-SE`:
+
+```bash device
+cat /proc/cmdline
+```
+
+```text output
+console=ttyS0,115200n8 rauc.slot=A som.bootdev=mmc0 som.device_type=HS-FS gpt
+```
+
+The same value appears on the serial console in the U-Boot header, for example `SoC:   AM62LX SR1.1 HS-FS`.
+
+`sudo efuse show` reports the lock state, the loader key, the fuse record, the pending request and the result of the last U-Boot attempt:
+
+```bash device
+sudo efuse show
+```
+
+```text output
+Device:    HS-FS, not locked
+Loader:    signed with key 1f6002b07cd9b0b7 (TI default key: cannot be locked)
+EFUSE.BIN: none
+Request:   none
+Result:    none (last attempt by U-Boot)
+```
+
+| Line | Meaning |
+| --- | --- |
+| `Device:` | `HS-FS, not locked` or `HS-SE, locked`. |
+| `Loader:` | Key hash of the `tiboot3.bin` in the `loader` partition. The official images are signed with the TI default key, which cannot be used to lock the board. |
+| `EFUSE.BIN:` | The fuse record in the `loader` partition, or `none`. |
+| `Request:` | `none`, or the pending burn, as in the `EFUSE_REQ` table above. |
+| `Result:` | `ok` after a successful burn, or an error such as `err:key-mismatch` or `err:default-key`. |
+
+The active policy is readable without changing anything:
+
+```bash device
+sudo somctl security
+sudo somctl audit
+```
+
+`somctl security` shows the policy that this system enforces; its last line is the SHA-256 fingerprint of the update certificate that this board trusts. `somctl audit` shows access events such as logins, account locks, sudo and su.

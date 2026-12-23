@@ -1,0 +1,339 @@
+---
+title: "Hardware interfaces"
+description: "Core62L-EVM and Core62L module connectors, pin tables, signal levels and check commands."
+sidebar_position: 40
+---
+
+# Hardware interfaces
+
+This page shows how to connect and check each interface on the Core62L-EVM carrier board and the Core62L module. Find the connector in the map, check the signal level, then wire and run the check command.
+
+![Core62L-EVM connector locations](/img/core62l/core62l-evm-interfaces-e7d3.webp)
+
+:::warning[Disconnect power before wiring]
+J1 and J2 of the module mix 1.8 V and 3.3 V signals. Do not drive a 1.8 V pin with 3.3 V and do not apply 5 V to any signal pin. J6, J7 and J8 pin 7 of the EVM use 1.8 V logic. Use a level shifter where the voltages differ.
+:::
+
+## Connector map
+
+| Ref. | Interface | Connector |
+|---|---|---|
+| J5 | DC power input, 12 V | DC jack |
+| J4 | Alternative power input, 12 V | 2-position terminal block footprint, 3.81 mm |
+| J15 | 2 x 10/100 Mbps Ethernet | Dual RJ45 |
+| J16 | USB 2.0 host | USB Type-A |
+| J3 | Debug UART (UART0) | 1 x 3 header, 2.54 mm |
+| J17 | RS-485, 2 ports | 5-position terminal block, 3.5 mm |
+| J18 | CAN, 2 ports | 5-position terminal block, 3.5 mm |
+| J12 | Headset, CTIA | 3.5 mm jack |
+| J11 | LVDS display and touch | 40-pin FPC, 0.5 mm |
+| JP1 | MIPI DSI display | 22-pin FPC, 0.5 mm, vertical |
+| U33 / U35 | Cellular modem (Mini PCIe) / SIM | Mini PCIe socket / Micro SIM, push-push |
+| U7 | microSD card | Card slot |
+| J10 | Boot mode and GPIO header | 2 x 20 header, 2.54 mm |
+| J6, J7 | 1.8 V GPIO headers | 1 x 8 header, 2.54 mm |
+| J8 | 3.3 V GPIO and control header | 1 x 8 header, 2.54 mm |
+| J19, J20 | Buffered 8-bit ports | 1 x 8 header, 2.54 mm |
+| J9 | Watchdog disable jumper | 1 x 2 header, 2.54 mm |
+| SW1 / SW2 | Cold / warm reset buttons | Push button |
+| BT1 | RTC backup battery, CR1220 | Battery holder |
+| J21, J22, CON1 | Wi-Fi and cellular antennas | RF connectors |
+| D12 | Status LED, top, green; power LED, bottom, red | LEDs |
+| D22, D23 | Indicators for the two 3.3 V rails | LEDs |
+
+When the board is powered, the bottom LED of D12 lights red; the green status LED is the top one. If the board seems dead, check these LEDs first.
+
+On V1.0.0, the commands and outputs below come from one Core62L-EVM running the V1.0.0 image.
+
+## The Core62L module
+
+The module connects to the carrier through J1 and J2, two HRS DF40 board-to-board connectors with 100 pins each. The [pinout document](/docs/core62l/resource-download/) lists every pin with its level, alternate functions and boot mode.
+
+Design points for a carrier board:
+
+- Module power enters on VCC_3V3_MAIN, J2 pins 1, 3, 5, 7 and 9, at 3.3 V. See [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/).
+- Boot mode pins are J2.34 to J2.48 and J2.52 to J2.66 (even pins). The SoC reads them at reset. With the module pull resistors the module boots from eMMC, with the SD card as backup.
+- Reserved pins J2.63, J2.69 and J2.73 must stay unconnected, as must the NC pins.
+- I2C0, I2C1 and I2C2 already have 4.7 kΩ pull-ups on the module. I2C2 also has 22 pF to ground. Take this into account before adding pull-ups on the carrier board.
+- VDD_MMC1_SD (J1.88) is a power input for the SD card interface. VDDSHV_SD_IO (J1.86) is a power output for MMC1 pull-ups. Do not feed power into it.
+- USB VBUS sense pins J1.76 and J1.80 must not receive 5 V directly. Use a resistor divider, as in the USB0 circuit of the Core62L-EVM schematic.
+- VCC_3V3_SYS_EN (J1.77) is a module output. On the EVM it switches on the 3.3 V supply of the carrier board circuits.
+
+## Debug console
+
+J3 is a 1 x 3 header with 3.3 V debug UART signals. The console is `ttyS0` at 115200 baud, 8 data bits, no parity, 1 stop bit. Use a 3.3 V USB-UART adapter, not an RS-232 adapter, and do not connect the power pin of the adapter.
+
+| J3 pin | Board mark | Signal | Level |
+|---|---|---|---|
+| 1 | RX | UART0_RX_3V3 | 3.3 V |
+| 2 | TX | UART0_TX_3V3 | 3.3 V |
+| 3 | GND | GND | — |
+
+The wiring table for the adapter, the Windows and Linux terminal steps and a first-login example are in [Serial console](/docs/core62l/low-level-development/serial-console/).
+
+## Ethernet
+
+J15 carries two 10/100 Mbps RJ45 ports. The port next to the CAN terminal block J18 is `end0`. It gets its address with DHCP by default. The second port is `end1` with the fixed address `192.168.4.100/24` and no default route.
+
+Check the addresses:
+
+```bash device
+ip -br address
+```
+
+On a connected board, `end0` shows the DHCP address and `end1` shows the fixed address. The full output, including `can0`, `can1` and `wlan0`, and the network setup steps are in [Network](/docs/core62l/core-os/network/).
+
+## RS-485
+
+J17 is a 5-position terminal block with two RS-485 ports. Both ports have a 120 Ω termination resistor and 750 Ω bias resistors on the board, so place the board at the end of the bus. The ports are not isolated; pin 3 is the board ground.
+
+| Pin | Board mark | Signal | Linux device |
+|---|---|---|---|
+| 1 | 1A | Port 1, line A | `/dev/ttyS1` (UART1) |
+| 2 | 1B | Port 1, line B | `/dev/ttyS1` (UART1) |
+| 3 | G | Common ground | — |
+| 4 | 4A | Port 4, line A | `/dev/ttyS4` (UART4) |
+| 5 | 4B | Port 4, line B | `/dev/ttyS4` (UART4) |
+
+![RS-485 wiring: J17 pin 1 1A to device A, pin 2 1B to device B, pin 3 G to device ground](/img/core62l/rs-485-wiring-on-j17-2ac1.webp)
+
+Transmit direction is automatic. Port 1 uses the UART1 RTS signal with the kernel RS-485 mode; port 4 switches direction in hardware. On V1.0.0, the serial device list includes `ttyS1` and `ttyS4`:
+
+```bash device
+ls /dev | grep -E '^tty[A-Z]'
+```
+
+```text
+ttyS0
+ttyS1
+ttyS10
+ttyS11
+ttyS2
+ttyS3
+ttyS4
+ttyS5
+ttyS6
+ttyS8
+ttyS9
+ttyUSB0
+ttyUSB1
+ttyUSB2
+ttyUSB3
+ttyUSB4
+ttyUSB5
+```
+
+Only `ttyS0` (the debug console), `ttyS1` and `ttyS4` are wired to connectors. `ttyS7` is reserved for the Bluetooth module. The other `ttyS` devices are created by the kernel but have no external connection.
+
+## CAN
+
+J18 is a 5-position terminal block with two CAN FD ports. Each port has a split termination of 2 x 60.4 Ω on the board, so place the board at the end of the bus. The ports are not isolated; pin 3 is the board ground. The port marked CAN2 is `can1` in Linux.
+
+| Pin | Board mark | Signal | Linux device |
+|---|---|---|---|
+| 1 | CAN0_H | MCAN0 high | `can0` |
+| 2 | CAN0_L | MCAN0 low | `can0` |
+| 3 | G | Common ground | — |
+| 4 | CAN2_H | MCAN2 high | `can1` |
+| 5 | CAN2_L | MCAN2 low | `can1` |
+
+![CAN wiring: J18 pin 1 CAN0_H to device CAN H, pin 2 CAN0_L to device CAN L, pin 3 G to device ground](/img/core62l/can-wiring-on-j18-f2d0.webp)
+
+Check that both controllers are present:
+
+```bash device
+ip -details link show type can
+```
+
+```text
+4: can0: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 80000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 gro_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 20701000.can
+5: can1: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 80000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 gro_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 20721000.can
+```
+
+## USB host and cellular modem
+
+J16 is one USB 2.0 Type-A host port. Check that a USB stick is detected with `lsblk`; the image does not include `lsusb`:
+
+```bash device
+lsblk
+```
+
+The Mini PCIe socket U33 carries the USB 2.0 and SIM signals of a cellular modem; PCI Express lanes are not connected. The SIM card sits in the push-push micro SIM holder U35.
+
+:::warning[The Mini PCIe socket runs at about 3.8 V]
+U33 is supplied with about 3.8 V, not the standard 3.3 V. Use only a modem that accepts about 3.8 V. A card that expects 3.3 V can be damaged.
+:::
+
+## Storage
+
+U7 is the microSD card socket. A 4 MB SPI NOR flash is also on the board; Linux shows it as `mtdblock0`. The eMMC is `mmcblk0`. The partition layout and mount points are in [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+
+To boot from the SD card, put a jumper on J10 pins 29 and 30 (marked B9). See [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+
+:::warning[The boot jumper is for the installer card only]
+On V1.0.0 there is no system that runs directly from the card. The card image is the installer, and starting the board with it erases the eMMC user area without a prompt.
+:::
+
+## GPIO headers
+
+J6 and J7 use 1.8 V logic. J8 uses 3.3 V logic except pin 7, which is 1.8 V. The headers have no ground pin; take ground from J3 pin 3. The signal names below are the default processor functions, not the function in use. The SDK sets the GPIO pins as inputs at boot. For controlling GPIO lines from software, see [GPIO & peripherals](/docs/core62l/application-development/gpio-and-peripherals/).
+
+### J6, 1.8 V GPIO header
+
+| Pin | Signal | Level | GPIO chip / offset |
+|---|---|---|---|
+| 1 | CPSW_RGMII1_TD3 | 1.8 V | gpiochip1 / 58 |
+| 2 | CPSW_RGMII1_TD2 | 1.8 V | gpiochip1 / 57 |
+| 3 | CPSW_RGMII1_RD3 | 1.8 V | gpiochip1 / 64 |
+| 4 | CPSW_RGMII1_RD2 | 1.8 V | gpiochip1 / 63 |
+| 5 | CPSW_RGMII2_TD3 | 1.8 V | gpiochip1 / 72 |
+| 6 | CPSW_RGMII2_TD2 | 1.8 V | gpiochip1 / 71 |
+| 7 | CPSW_RGMII2_RD3 | 1.8 V | gpiochip1 / 78 |
+| 8 | CPSW_RGMII2_RD2 | 1.8 V | gpiochip1 / 77 |
+
+### J7, 1.8 V GPIO header
+
+| Pin | Signal | Level | GPIO chip / offset |
+|---|---|---|---|
+| 1 | OSPI0_DQ1 | 1.8 V | gpiochip1 / 4 |
+| 2 | OSPI0_DQ0 | 1.8 V | gpiochip1 / 3 |
+| 3 | OSPI0_CLK | 1.8 V | gpiochip1 / 0 |
+| 4 | OSPI0_CSN0 | 1.8 V | gpiochip1 / 11 |
+| 5 | NC | — | — |
+| 6 to 8 | Do not connect | — | Reserved |
+
+### J8, 3.3 V GPIO and control header
+
+| Pin | Signal | Level | GPIO chip / offset | Description |
+|---|---|---|---|---|
+| 1 | GPMC0_CSN1 | 3.3 V | gpiochip1 / 42 | GPIO. Enables the J20 buffer when low |
+| 2 | GPMC0_CSN0 | 3.3 V | gpiochip1 / 41 | GPIO. Enables the J19 buffer when low |
+| 3 | GPMC0_DIR | 3.3 V | gpiochip1 / 40 | GPIO. Direction of the J19 buffer |
+| 4 | GPMC0_WPN | 3.3 V | gpiochip1 / 39 | GPIO. Direction of the J20 buffer |
+| 5 | MMC1_SDWP | 3.3 V | gpiochip1 / 123 | GPIO |
+| 6 | MCASP0_AXR3 | 3.3 V | gpiochip1 / 79 | GPIO |
+| 7 | nWAKEUP | 1.8 V | — | Wake-up input, active low. Do not apply 3.3 V |
+| 8 | Do not connect | — | — | Reserved |
+
+Check the GPIO controller names on your system:
+
+```bash device
+gpiodetect
+```
+
+```text
+gpiochip0 [4201000.gpio] (7 lines)
+gpiochip1 [600000.gpio] (126 lines)
+gpiochip2 [610000.gpio] (79 lines)
+gpiochip3 [tps65214-gpio] (2 lines)
+gpiochip4 [2b1f0000.rtc] (3 lines)
+```
+
+`gpiochip1` is `600000.gpio`, the GPIO0 bank of the processor. Confirm with `gpiodetect` instead of assuming the chip index.
+
+### J19 and J20, buffered 8-bit ports
+
+J19 carries bits 15 to 8 and J20 carries bits 7 to 0 of the GPMC0_AD signals, through SN74ALVC245 buffers at 3.3 V. The signals are the same as the even pins of J10. Both ports are off after boot; drive the enable signal low to connect the header. Direction high is processor to header, direction low is header to processor. Set the processor pins to match the buffer direction before you enable the buffer.
+
+J19 and J20 use 3.3 V logic and have no ground pin. Take ground from J3 pin 3.
+
+| Header | Enable, active low | Direction | Direction without software control |
+|---|---|---|---|
+| J19 | GPMC0_CSN0, gpiochip1 / 41 | GPMC0_DIR, gpiochip1 / 40 | Output, processor to header |
+| J20 | GPMC0_CSN1, gpiochip1 / 42 | GPMC0_WPN, gpiochip1 / 39 | Input, header to processor |
+
+The full pin tables for J19 and J20 are in the [EVM pinout document](/docs/core62l/resource-download/).
+
+## Boot mode header J10
+
+J10 is a 2 x 20 header. It carries the 16 boot mode pins of the module, each pair marked B0 to B15. With no jumper, the module boots from eMMC. A jumper on pins 29 and 30 (B9) sets BOOTMODE09 high, and the module boots from the microSD card first. Disconnect power before you fit or remove the jumper, and remove the jumper to return to eMMC boot.
+
+Pins 11, 13 and 15 are marked Do not connect; leave them open. The full pin table for J10 is in the [EVM pinout document](/docs/core62l/resource-download/).
+
+This is not a Raspberry Pi compatible header. It has no 3.3 V, 5 V or ground supply pins. Do not attach HAT boards. The even pins use 3.3 V logic and must not drive the boot signals while the board starts. After boot, the SDK sets the even pins 2 to 32 as GPIO inputs.
+
+## I2C buses
+
+On V1.0.0, there are four I2C adapters:
+
+```bash device
+i2cdetect -l
+```
+
+```text
+i2c-0	i2c      	OMAP I2C adapter               	I2C adapter
+i2c-1	i2c      	OMAP I2C adapter               	I2C adapter
+i2c-2	i2c      	OMAP I2C adapter               	I2C adapter
+i2c-3	i2c      	OMAP I2C adapter               	I2C adapter
+```
+
+The Linux bus number is one higher than the processor I2C number:
+
+| Linux bus | Processor bus | Devices |
+|---|---|---|
+| `i2c-0` | Power management IC on the module | Do not write to this bus. It carries the module power chip, and the `debian` user can write to it without sudo |
+| `i2c-1` | I2C0 | RTC at 0x51, audio codec at 0x1b |
+| `i2c-2` | I2C1 | Connectors J11 and JP1, touch controller at 0x38 |
+| `i2c-3` | I2C2 | LVDS bridge at 0x2c |
+
+I2C1 on the carrier is shared between the LVDS connector J11 and the DSI connector JP1.
+
+## Display
+
+J11 is a 40-pin FPC connector for an LVDS panel with I2C touch. The SDK is set up for a 1024 x 600 panel with VESA 24-bit data mapping, driven by the SN65DSI83 bridge from the module MIPI DSI output. The touch controller has I2C address 0x38.
+
+| J11 pin | Signal | Level |
+|---|---|---|
+| 1 to 3 | VCC_5V_LCD, panel supply | 5 V |
+| 5 | BL_EN, backlight enable | 3.3 V |
+| 6 | BL_PWM, backlight PWM | 3.3 V |
+| 11 | CTP_RST, touch reset, active low | 3.3 V |
+| 12 | CTP_INT, touch interrupt | 3.3 V |
+| 20, 21, 23, 24, 26 to 33 | LVDS data and clock pairs | LVDS |
+| 34, 35 | Touch I2C data and clock | 3.3 V |
+| 37 to 39 | VCC3V3_LCD, panel supply | 3.3 V |
+| 8, 9, 10, 13, 16, 19, 22, 25, 28, 31 | GND | — |
+
+Check the panel cable orientation before connecting: the metal tabs of the connector are grounded, and a reversed cable can damage the panel.
+
+Check the display status:
+
+```bash device
+grep -Hs . /sys/class/drm/*/status
+```
+
+On V1.0.0 the status line always reads `connected`, also without a panel. It only shows that the display driver is loaded. Check the picture on the panel instead. The display check output and what it means are in [Display & audio](/docs/core62l/core-os/display-and-audio/).
+
+JP1 is a 22-pin FPC connector for a MIPI DSI panel. On the standard board the DSI data and clock pins of JP1 are not connected; the series resistors R90 to R92 and R95 to R101 are not fitted, and the DSI signals go to the LVDS bridge for J11. DSI on JP1 and LVDS on J11 are alternatives selected by resistors. I2C1 is shared between J11 and JP1, so both cannot drive a display at the same time.
+
+## Audio
+
+J12 is a 3.5 mm headset jack with CTIA order (L, R, GND, MIC), driven by the TLV320AIC3106 codec. Check the sound card with `cat /proc/asound/cards`; the output is in [Display & audio](/docs/core62l/core-os/display-and-audio/).
+
+## Wi-Fi, Bluetooth and cellular
+
+The EVM carries a Wi-Fi and Bluetooth module. The Wi-Fi antenna connector is J21, the module antenna connector is CON1, and the cellular antenna connector is J22. On V1.0.0, the system shows the `wlan0` Wi-Fi interface. See [Network](/docs/core62l/core-os/network/) for setup.
+
+## RTC and reset
+
+The RTC backup battery is a CR1220 in holder BT1. The external RTC is PCF8563-compatible. If the RTC lost power, the boot log shows `low voltage detected`; connect to the network and wait for time synchronization.
+
+SW1 (Cold RST) pulls the cold reset input low and SW2 (Warm RST) pulls the warm reset input low. Both inputs are pulled up to 3.3 V on the board.
+
+## Watchdog
+
+The module has an external watchdog. J9 is a 2-pin jumper marked DIS WTD. Open, the external watchdog stays enabled. A jumper on pins 1 and 2 disables it.
+
+## Check scope
+
+The checks above show the devices present on one Core62L-EVM running the V1.0.0 image. RS-485 and CAN passed a loopback test with data transfer on both ports of each; see [Works with Core62L](/docs/core62l/application-deployment/works-with/). USB host and cellular data transfer have not been tested yet. A running driver does not prove that an interface works; test each interface you need on your carrier board.

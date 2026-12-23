@@ -1,0 +1,39 @@
+---
+title: "Schematics"
+description: "Core62L-EVM schematic V1.0 downloads, sheet index and usage notes."
+sidebar_position: 43
+---
+
+# Schematics
+
+This page lists the published schematic files and shows where to find each circuit in the Core62L-EVM schematic.
+
+## Files
+
+| Document | Version | Where to get it |
+|---|---|---|
+| Core62L-EVM schematic | V1.0 | [Resource download](/docs/core62l/resource-download/) |
+| Core62L-EVM component placement map | V1.0 | [Resource download](/docs/core62l/resource-download/) |
+
+A schematic of the Core62L module itself is not published. Use the [Core62L pinout document](/docs/core62l/resource-download/) for module signals, levels and boot mode pins.
+
+## Sheet index
+
+Sheet index of the Core62L-EVM schematic V1.0. The full sheet list is in the schematic itself.
+
+| Sheet | Circuits |
+|---|---|
+| 5 | DC power input J5, alternative power input J4, debug UART J3 |
+| 7 | GPIO headers J6, J7, J8, watchdog disable jumper J9 |
+| 8 | Boot mode and GPIO header J10, buffered 8-bit ports J19 and J20 |
+| 11, 12 | LVDS display J11, MIPI DSI display JP1 |
+| 19 | Reset buttons SW1 and SW2 |
+| 21 | RS-485 J17 |
+| 22 | CAN J18 |
+
+## How to use them
+
+1. Check that the schematic revision matches your board revision. The V1.0 documents apply to Core62L-EVM V1.0. See [Hardware revisions](/docs/core62l/hardware-development/hardware-revisions/).
+2. Find the connector in the [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/) connector map, then trace its circuit on the sheet above.
+3. Use the schematic for circuit design details that the pin tables do not show. For example, the module pinout note on USB VBUS sensing refers to the resistor divider in the USB0 circuit of the Core62L-EVM schematic.
+4. Do not treat a drawn circuit as a tested function. Test each interface on the target carrier.

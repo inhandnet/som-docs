@@ -1,0 +1,55 @@
+---
+title: "FAQ"
+description: "Answers to common Core62L questions about passwords, system installation, networks, updates and interfaces."
+sidebar_position: 58
+---
+
+# FAQ
+
+Short answers to common questions. Each answer links to the page with the full procedure.
+
+## Is there a default password?
+
+Yes. The initial account is `debian` with the password `123456`. Log in on the serial console or over SSH; the system forces you to set a new password of at least 12 characters from three of these classes: lowercase, uppercase, digits and symbols. Root stays locked, and the initial password is public, so complete the first login on a direct connection or a trusted network. See [First boot](/docs/core62l/getting-started/first-boot/) and [Users & security settings](/docs/core62l/core-os/users-and-security/).
+
+## How do I install or restore the system?
+
+Write the `Core62L-SDFLASH` installer image to a microSD card and start the board with the card inserted. The installer verifies the board, target and payload, then writes the eMMC.
+
+:::warning
+Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt. Back up your data first, and store installer cards safely.
+:::
+
+See [Install the OS](/docs/core62l/getting-started/install-os/).
+
+## Why do I see "low voltage detected, date/time is not reliable until set"?
+
+The real-time clock lost power or was never set. Connect the board to the network and wait for time synchronization. If the message returns after a power cycle, check the RTC backup supply — the Core62L-EVM has a CR1220 battery holder. See [Watchdog & RTC](/docs/core62l/system-configuration/watchdog-and-rtc/).
+
+## Why does the board print "Use random MAC address"?
+
+The board has no factory identity record. The first Ethernet port uses the address stored in the SoC, and the second port gets a random address at each boot. A board without a valid record still starts normally. See [Network](/docs/core62l/core-os/network/).
+
+## Can I use all interfaces at the same time?
+
+No. The interfaces share pins on the module, so not all of them are available at once. Check the pin multiplexing table before you design your carrier board. See [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+## Can I run Docker without sudo?
+
+Docker is included and starts on first use, or after boot if containers already exist. Your user is not added to the `docker` group, so Docker commands that talk to the daemon need sudo. You can read logs and use serial port, GPIO, I2C and SPI devices without sudo. See [Containers](/docs/core62l/application-deployment/containers/).
+
+## Why does slot B show "boot status: bad"?
+
+This is normal on a new installation. Slot A is the confirmed system, and slot B stays empty until the first update. Check the slots with `sudo rauc status`. See [System updates](/docs/core62l/system-configuration/system-updates/).
+
+## Can I install an older firmware version?
+
+The default update policy rejects firmware older than the running version. The SDFLASH installer does not apply this limit, but it erases the eMMC. See [System updates](/docs/core62l/system-configuration/system-updates/).
+
+## Does the Core62L work with the dual-core AM62L32?
+
+No. The SDK targets the AM62L31 with one Arm Cortex-A53 core. An experimental dual-core configuration exists, but it does not establish AM62L32 compatibility. Check the release notes of each SDK version for the supported hardware scope. See [Get the SDK](/docs/core62l/low-level-development/get-the-sdk/).
+
+## Which cellular modems are supported?
+
+The system supports USB modems EC200M, EC200S and EC200G. A supported modem with a SIM dials automatically; the APN follows the SIM operator, and Ethernet is preferred. See [Network](/docs/core62l/core-os/network/).

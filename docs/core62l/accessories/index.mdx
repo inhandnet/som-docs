@@ -1,0 +1,43 @@
+---
+title: "Accessories"
+description: "What the Core62L-EVK kit contains, which accessories are tested, and how to start your own carrier board."
+sidebar_position: 57
+---
+
+# Accessories
+
+The Core62L-EVK evaluation kit contains the Core62L module mounted on the Core62L-EVM carrier board. This page lists what is in the kit and the accessories you can add. For a carrier-board design, see the last section.
+
+## In the kit
+
+The kit contains the Core62L module and the Core62L-EVM carrier board. The carrier's connectors, power input and interfaces are listed on [Overview & specifications](/docs/core62l/hardware-development/overview/); sizes and connector part numbers are on [Mechanical](/docs/core62l/hardware-development/mechanical/).
+
+To use the kit you also need a 12 V DC supply that fits the DC jack, a USB to serial adapter with 3.3 V signals, three jumper wires, and an Ethernet cable with a DHCP router. See [Getting started](/docs/core62l/getting-started/).
+
+For a photo of the carrier board, see [Overview & specifications](/docs/core62l/hardware-development/overview/).
+
+## Accessories you can add
+
+Each entry says what was checked on the board. "Detected only" means the system recognized the device; the function itself was not tested. See [Works with Core62L](/docs/core62l/application-deployment/works-with/) for the test scope.
+
+| Accessory | Connector | Checked |
+| --- | --- | --- |
+| 1024 x 600 LVDS panel with I2C touch | 40-pin FPC (J11) | Detected only. The display driver loaded and created a frame buffer. Rendering and touch were not tested. The connector status always reads `connected`, also without a panel; check the panel itself for an image. |
+| Wi-Fi and Bluetooth (RTL8821CS) | On-board module | Detected only. The SDIO interface and the Bluetooth HCI UART registered. No connection was made during the check. |
+| 4G cellular modem, EC200M / EC200S / EC200G | Mini PCIe socket | Detected only. A USB cellular modem was recognized and registered as `ttyUSB0` to `ttyUSB5`. No data connection test. |
+| Headset with microphone | 3.5 mm jack (J12) | Detected only. The system lists the `Core62L-EVM` sound card with the TLV320AIC3106 codec. Audio playback and recording were not tested. |
+| CR1220 battery | RTC battery holder | Socket provided by the board; the RTC appears as `rtc0`. |
+
+:::warning
+The Mini PCIe socket supplies about 3.8 V, not the standard 3.3 V that most Mini PCIe cards expect. Use only a modem that accepts about 3.8 V; a standard card can be damaged.
+:::
+
+The system does not include an antenna, antenna adapter or other cables beyond the kit contents above.
+
+For an overview of the EVM connectors, see [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/).
+
+## Build your own carrier board
+
+The Core62L is a system on module. You can design your own carrier board instead of the EVM. The module connector, the mating carrier connector, the module power supply, the mounting holes and the board dimensions are on [Mechanical](/docs/core62l/hardware-development/mechanical/).
+
+Interfaces share pins, so not all interfaces are available at the same time. Plan your pin usage with the pinout documents in [Resource download](/docs/core62l/resource-download/), and adapt the device tree as described in [Customize the SDK](/docs/core62l/low-level-development/customize/). Schematics of the EVM are on the [Schematics](/docs/core62l/hardware-development/schematics/) page. A driver or running service does not prove that an interface works. Test each required interface on your carrier board.
