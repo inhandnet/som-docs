@@ -1,0 +1,48 @@
+name: Documentation error
+description: Report a wrong, missing, unclear or outdated part of the documentation.
+title: "[Docs]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for problems in the documentation. For questions about
+        using a product, use the [contact page](https://developer.inhand.online/contact/).
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The documentation page URL or source file containing the problem.
+      placeholder: docs/core62l/getting-started/install-os.mdx
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Type of problem
+      options:
+        - Wrong information
+        - Missing information
+        - Unclear wording
+        - Outdated for the current image
+        - Broken link or image
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: Quote the text or describe the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested correction
+      description: Optional. If you know the right content, write it here, or open a pull request with the "Edit this page" button.
+  - type: input
+    id: image-version
+    attributes:
+      label: Image version
+      description: Optional. The image version on your product, if the problem depends on it.
+      placeholder: V1.1.0
