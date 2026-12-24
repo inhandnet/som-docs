@@ -32,6 +32,15 @@
    "sha256": "a894bedfba729f80155fb4057acdb30fb0634b0117bb784e1a03da86926ffb2c"
   },
   {
+   "category": "2d_dxf",
+   "title": "Mechanical drawing (DXF)",
+   "file": "Core62L_2d_dxf_V1.0-20261224.dxf",
+   "version": "V1.0",
+   "date": "2026-12-24",
+   "bytes": 66034,
+   "sha256": "ddc658b01377fe5c42307b1f61269362fccb5530942b4224dd4ba1f13c870c02"
+  },
+  {
    "category": "evm_schematic",
    "title": "Evaluation board schematics",
    "file": "Core62L_evm_schematic_V1.0-20261215.pdf",
