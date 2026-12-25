@@ -1,0 +1,77 @@
+---
+title: "Serial console"
+description: "Connect to the Core67 debug UART J4, open a terminal at 115200 8N1 and read boot messages."
+sidebar_position: 54
+---
+
+# Serial console
+
+The debug UART is the serial system console of the Core67. Use it to watch the boot, read startup messages and log in when the network is not set up yet. On the Core67-EVM, the debug UART is the 3-pin header J4.
+
+## Connect the adapter
+
+The debug UART is UART0 and appears in Linux as `ttyS2`. The header has 3.3 V signals with 2.54 mm pitch and is marked RX, TX and GND. The data wires cross:
+
+| J4 on the board | USB to serial adapter |
+| --- | --- |
+| RX (pin 1) | TX |
+| TX (pin 2) | RX |
+| GND (pin 3) | GND |
+
+You need any USB to serial adapter with 3.3 V level signals and two or three jumper wires. Do not use an RS-232 adapter with higher voltage levels. The wiring diagram with the adapter is in [First boot](/docs/core67/getting-started/first-boot/).
+
+## Open a terminal
+
+The settings are 115200 baud, 8 data bits, no parity, 1 stop bit (8N1) and no flow control.
+
+### On Linux
+
+Replace `/dev/ttyUSB0` with the device name of your adapter, which you can find in the output of `dmesg` after plugging it in:
+
+```bash
+picocom -b 115200 /dev/ttyUSB0
+```
+
+Leave picocom with `Ctrl-A Ctrl-X`.
+
+### On Windows
+
+1. Connect the adapter and find its COM port number in the Device Manager under **Ports (COM & LPT)**.
+2. Open PuTTY, select **Serial**, and enter the COM port and `115200`.
+3. Under **Connection &gt; Serial**, confirm 8 data bits, 1 stop bit, no parity and flow control set to **None**.
+4. Click **Open** and connect the 12 V power supply.
+
+## Read the boot messages
+
+Connect the terminal before you apply power. During a normal start from the eMMC, you see these key stages in order:
+
+| Stage | What you see |
+| --- | --- |
+| First boot stage (Cortex-R5F SPL) | `U-Boot SPL 2025.01-core67-1.0.0`, `PMIC watchdog: on hold`, `Trying to boot from MMC1` |
+| TF-A (BL31) | `NOTICE:  BL31: v2.13.0(release):11.02.02.05` |
+| U-Boot | `U-Boot 2025.01-core67-1.0.0`, `startup: boot medium eMMC (mmc0)`, `startup: mmc0 slot A` |
+| Kernel FIT verification | `Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK` |
+| Linux | `Linux version 6.12.57-core67` |
+| Login prompt | `core67 login:` |
+
+The full boot log, with every stage explained, is on [Storage & boot](/docs/core67/system-configuration/storage-and-boot/). If you insert an SDFLASH installer card, U-Boot prints `startup: SDFLASH card; starting the flasher` after the boot medium line.
+
+Some messages in a normal boot need a second look:
+
+| Message | Meaning and action |
+| --- | --- |
+| `RTC lost power, using firmware build time until synchronized` | Wait for network time after power loss. Check the RTC supply if the clock repeatedly loses time after synchronization and writeback. |
+| `Use random MAC address` | Check the module identity record and run `ip link` to identify the address assigned to each interface. |
+| `Direct firmware load for j722s-mcu-r5f0_0-fw failed` (or `main`) | Only relevant if you run firmware on that real-time core. Check the firmware file name and path, as described in [Real-time cores](/docs/core67/real-time-cores/overview/). |
+| `of_irq_parse_pci: failed with rc=-22` | Check the PCIe endpoint and its interrupt mode. Verify the drive with `lsblk` before relying on NVMe storage. |
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| No text at all | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and the 115200 8N1 settings. |
+| Text appears but you cannot type | Swap the adapter TX and RX wires, and turn off flow control. |
+| Repeating garbage characters | The baud rate does not match. Set 115200 8N1 without flow control. |
+| Kernel messages cover the login prompt | Press Enter; the prompt returns on a new line. |
+| The console stays silent although an SDFLASH card is inserted | The loader in the eMMC may have stopped before it checked the card. Do not erase anything; see [Install the OS](/docs/core67/getting-started/install-os/). |
+| You can see output but login fails | Log in as `debian`; the initial password and the forced change are described in [First boot](/docs/core67/getting-started/first-boot/). |

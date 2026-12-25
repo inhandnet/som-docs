@@ -1,0 +1,147 @@
+---
+title: "First boot"
+description: "Connect the Core67-EVK, log in for the first time and set your own password."
+sidebar_position: 5
+---
+
+# First boot
+
+This page takes you through the first boot of the Core67-EVK: connect the board, log in for the first time and set your own password. You need the items listed in [Preparation](/docs/core67/getting-started/preparation/): the kit, a 12 V power supply, a USB to serial adapter with jumper wires, an Ethernet cable and a computer. If the board has no system installed, follow [Install the OS](/docs/core67/getting-started/install-os/) first.
+
+## Connect the board
+
+Keep the power disconnected. Connect the adapter to the 3-pin header J4 on the EVM. The header is marked RX, TX and GND. The data wires cross:
+
+| J4 on the board | Adapter |
+| --- | --- |
+| RX (pin 1) | TX |
+| TX (pin 2) | RX |
+| GND (pin 3) | GND |
+
+![Wiring the 3.3 V USB-UART adapter to the debug UART J4 on the Core67-EVM](/img/core67/core67-j4-crossed-d0af.webp)
+
+
+Open a serial terminal on the adapter at 115200 baud, 8N1, no flow control. The system console is `ttyS2`. How to install and use a terminal program is in [Serial console](/docs/core67/low-level-development/serial-console/#open-a-terminal).
+
+Connect your Ethernet cable to the gigabit RJ45 port J8. Linux names this port `end0` and it gets an address with DHCP. The module's second Ethernet port is a switch with five RJ45 sockets (J9, J10); it has the fixed address `192.168.4.100` for a direct cable to your computer.
+
+## Power on
+
+Remove any SDFLASH installer card before you turn on the power.
+
+:::warning
+An SDFLASH card erases the eMMC when the board starts with the card inserted.
+:::
+
+Connect the 12 V supply to the DC jack J1. Boot messages appear in the serial terminal.
+
+While it boots, the system sets itself up. The serial console shows the progress and generates the SSH host keys, then finishes with:
+
+```text
+You will be asked for a new password at the first login.
+256 <fingerprint> root@core67 (ED25519)
+
+Setup complete. Starting the system. Log in as debian on this console or over SSH.
+```
+
+Note the fingerprint of the ED25519 key. You compare it when you first connect over SSH.
+
+Wait for the login prompt. Kernel messages can appear on the same line, so press Enter if you do not see it clearly.
+
+```text
+core67 login:
+```
+
+## Set the first password
+
+The initial account is `debian` and the initial password is `123456`. Until you change the password, it gives no shell: at the first login, on the serial console or over SSH, the system makes you set a new password.
+
+1. At the login prompt, enter `debian`.
+2. Enter the initial password `123456`. The system asks for the current password again.
+3. Enter the initial password once more.
+4. Enter your new password. Use at least 12 characters from three of these classes: lowercase letters, uppercase letters, digits and symbols. The characters are not shown.
+5. Enter the new password again.
+
+Over SSH, the connection closes after the change. Connect again with the new password. This run on the serial console shows the whole sequence:
+
+![First login on the serial console with the forced password change and a second login with the new password](/img/core67/core67-first-login-password-9fa1.webp)
+
+:::warning
+The initial password is public, and whoever logs in first sets the new password. Complete the first login on a direct connection or a trusted network, or set your own password in `sysconfig.txt` before you install, as described in [Install the OS](/docs/core67/getting-started/install-os/).
+:::
+
+## Log in
+
+### On the serial console
+
+At the `core67 login:` prompt, enter `debian` and your password. You get a shell as `debian@core67`. The first time, the password change above happens before you get the shell.
+
+### With SSH
+
+On your computer, replace `BOARD_IP` with the IP address of `end0`:
+
+```bash
+ssh debian@BOARD_IP
+```
+
+To find the address, run this on the serial console:
+
+```bash device
+ip -br address
+```
+
+The `end0` line shows the address with its netmask. On the first connection, compare the host key fingerprint with the one shown on the serial console, then enter `yes`. At the first login, the system makes you change the password before you get a shell; over SSH the connection then closes and you log in again with the new password.
+
+### Without a router
+
+Connect the second Ethernet port (J9 or J10) directly to your computer, set the computer to an unused address in the same network as `192.168.4.100`, then run:
+
+```bash
+ssh debian@192.168.4.100
+```
+
+## Check your setup
+
+Check the module and carrier that the system runs on:
+
+```bash device
+cat /proc/device-tree/model
+```
+
+```text output
+InHand Core67 on Core67-EVM
+```
+
+Check the network devices:
+
+```bash device
+nmcli device status
+```
+
+```text output
+DEVICE   TYPE      STATE                   CONNECTION
+end0     ethernet  connected               primary
+end1     ethernet  connected               direct
+ttyUSB5  gsm       connected               cellular
+lo       loopback  connected (externally)  lo
+ppp0     ppp       disconnected            --
+wlan0    wifi      disconnected            --
+can0     can       unmanaged               --
+can1     can       unmanaged               --
+can2     can       unmanaged               --
+can3     can       unmanaged               --
+can4     can       unmanaged               --
+can5     can       unmanaged               --
+```
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| No text in the serial terminal | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and the 115200 8N1 settings. |
+| Text appears but you cannot type | Connect adapter TX to board RX, and turn off flow control. |
+| The system asks for the current password again | Enter the initial password `123456` the second time, then set your new password. |
+| The new password is rejected | Use at least 12 characters from three of these classes: lowercase letters, uppercase letters, digits and symbols. |
+| SSH closes right after the password change | This is expected. Connect again and log in with the new password. |
+| SSH cannot connect at all | Check the IP address of `end0`, or use the fixed address `192.168.4.100` on the second Ethernet port. |
+| `RTC lost power, using firmware build time until synchronized` in the boot messages | Wait for network time after power loss. The EVM real-time clock has no backup battery. |

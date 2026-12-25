@@ -1,0 +1,44 @@
+---
+title: "Camera & video"
+description: "Camera connectors, display support and the video limits of Core67."
+sidebar_position: 25
+---
+
+# Camera & video
+
+The Core67-EVM has connectors for cameras and three display outputs. This page describes what the default software supports and what it does not.
+
+## Camera connectors
+
+The evaluation board has four MIPI CSI-2 camera connectors, JP2 to JP5. Each is a 22-pin FPC connector with 0.5 mm pitch. The module supports four MIPI CSI-2 interfaces with up to 4 lanes and up to 2.5 Gbit/s per lane.
+
+## Camera support status
+
+The default software does not enable the cameras. There is no camera driver and no verified capture or recording result on this release, so there are no steps on this page for connecting, checking or capturing from a camera yet. The image also ships without camera or video software: it contains no V4L2 utilities, GStreamer or FFmpeg.
+
+:::note
+If your project needs a camera, contact us with the sensor you plan to use so we can confirm support status.
+:::
+
+## Display
+
+The default software drives a 1024 x 600 LVDS panel on the J5 connector, and the panel reports as connected. Check it on the board:
+
+```bash device
+grep -Hs . /sys/class/drm/*/status
+```
+
+```text output
+/sys/class/drm/card0-LVDS-1/status:connected
+```
+
+The second LVDS output (J6) and the MIPI DSI connector (JP1) are not enabled in the default software. Display configuration is covered in [Display & audio](/docs/core67/core-os/display-and-audio/).
+
+## Hardware encoding and decoding
+
+The AM6734 processor has no GPU and no hardware video codec, so this product does not provide hardware video encoding or decoding. Applications that need to process video do it on the four Cortex-A53 cores.
+
+## Related pages
+
+- [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/): camera and display connector positions and pin highlights.
+- [Display & audio](/docs/core67/core-os/display-and-audio/): display configuration on the board.

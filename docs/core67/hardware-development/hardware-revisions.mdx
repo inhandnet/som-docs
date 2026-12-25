@@ -1,0 +1,60 @@
+---
+title: "Hardware revisions"
+description: "Published Core67 document versions and how to identify the board and software."
+sidebar_position: 44
+---
+
+# Hardware revisions
+
+This page lists the published documents and shows how to identify your board and its software.
+
+## Published documents
+
+| Document | Version | Note |
+|---|---|---|
+| Core67 datasheet | V1.1, December 2026 | Product overview, dimensions, hardware and software specifications |
+| Core67 pinout | V1.0, issued 2026-12-24 | Module J1/J2 pins, levels, alternate functions, boot mode pins |
+| Core67-EVM pinout | V1.0, issued 2026-12-24 | EVM connectors and pin tables, board revision V1.0 |
+| Core67 SDK | V1.0.0 | Firmware images, update bundle and source; see the [SDK repository](https://github.com/inhandnet/Core67) |
+
+All documents are available from [Resource download](/docs/core67/resource-download/).
+
+## Identify your board
+
+- The module model is Core67: TI AM6734, 1 GB LPDDR4, 8 GB eMMC 5.1. Contact us for modules with more memory or storage.
+- The EVM pinout document applies to Core67-EVM board revision V1.0. Contact us for the location of the board revision marking and how to read it.
+- The installed system reports the carrier in the device tree. On a Core67-EVM, `cat /proc/device-tree/model` returns `InHand Core67 on Core67-EVM`.
+
+## Identify the software
+
+Check the firmware version, build time and partition layout:
+
+```bash device
+cat /etc/som-release
+```
+
+`SOM_VERSION` shows the version of the installed image, `SOM_BUILD_TIME` its build time and `SOM_LAYOUT` the A/B partition layout. Your board reports the firmware installed on that board; compare your `SOM_VERSION` with the image file names in [Resource download](/docs/core67/resource-download/).
+
+Check the operating system:
+
+```bash device
+grep PRETTY_NAME /etc/os-release
+```
+
+The V1.0.0 image runs Debian 13; the system reports `Debian GNU/Linux 13 (trixie)`.
+
+The U-Boot version appears in the first lines of the serial console at boot. On a V1.0.0 board it reads:
+
+```text output
+U-Boot 2025.01-core67-1.0.0 (Dec 25 2026 - 07:04:24 +0000)
+```
+
+Check the kernel release:
+
+```bash device
+uname -r
+```
+
+The V1.0.0 image runs kernel `6.12.57-core67`.
+
+Match the firmware version to the notes for each published image in the [GitHub releases](https://github.com/inhandnet/Core67/releases) of the SDK repository. The release notes list the checksums and the board test results of each published image.

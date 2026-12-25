@@ -1,0 +1,117 @@
+---
+title: "Build applications"
+description: "Build Python on the board, cross-compile C and C++, copy, debug and run as a service."
+sidebar_position: 26
+---
+
+# Build applications
+
+Build Python applications directly on the board. Build C and C++ applications on your computer with the cross-compiler and copy them over.
+
+## Build on the board
+
+Python 3.13.5 is installed with `pip` and `venv`. Create a virtual environment for your project:
+
+```bash device
+python3 -m venv ~/myapp-venv
+source ~/myapp-venv/bin/activate
+pip install <package>
+```
+
+Your home directory is on the writable layer, so the environment survives a reboot. The system Python also has the `python3-can`, `python3-libgpiod` and `python3-serial` modules, so you can use CAN, GPIO and serial ports from Python without extra packages.
+
+The image does not include a C compiler, so compile C and C++ code on your computer. `gdbserver`, `strace` and common shell tools are on the board.
+
+## Cross-compile
+
+Use the Arm GNU Toolchain 13.3.Rel1 (AArch64) that the Core67 SDK installs on Ubuntu 24.04 LTS (x86_64). Get the SDK as described in [Get the SDK](/docs/core67/low-level-development/get-the-sdk/), then install the toolchain from the repository root:
+
+```bash
+gcc=$(bash scripts/setup-toolchain.sh "$PWD/out/compiler")
+export CROSS_COMPILE="${gcc%gcc}"
+"${CROSS_COMPILE}gcc" -dumpmachine
+```
+
+```text output
+aarch64-none-linux-gnu
+```
+
+The compiler lands in `out/compiler/arm-gnu-toolchain-13.3.rel1-x86_64-aarch64-none-linux-gnu`. In a new terminal, point `CROSS_COMPILE` at it again:
+
+```bash
+export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-13.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-"
+```
+
+Compile with the prefix, for example:
+
+```bash
+${CROSS_COMPILE}gcc -o myapp myapp.c
+```
+
+## Copy to the board
+
+Copy files with `rsync` or `scp` over SSH. SSH works after you have set your own password in [First boot](/docs/core67/getting-started/first-boot/). Replace `BOARD_IP` with the address of the board. Run this on the board to find it:
+
+```bash device
+ip -br address
+```
+
+Then copy from your computer:
+
+```bash
+rsync -av myapp debian@BOARD_IP:~/myapp
+```
+
+`rsync` lists the files it has transferred, which confirms the copy worked. For a direct cable from your computer without a router, use the second Ethernet port (J9 or J10). It has the fixed address `192.168.4.100`; give your computer an unused address in the same subnet and copy to `debian@192.168.4.100`.
+
+## Debug remotely
+
+Start `gdbserver` on the board:
+
+```bash device
+gdbserver :1234 myapp
+```
+
+Connect from the GDB on your computer to the board address, port 1234:
+
+```bash
+target remote BOARD_IP:1234
+```
+
+## Run as a service
+
+systemd manages services. Copy your program to the board, then create a unit file for it in the systemd unit directory:
+
+```text
+[Unit]
+Description=My application
+
+[Service]
+ExecStart=/path/to/your-program
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Save the file as `myapp.service` and enable and start the service:
+
+```bash device
+sudo systemctl enable --now myapp.service
+```
+
+`ExecStart` is the command to run, and `Restart=on-failure` makes systemd restart the program when it exits. Check that the service is running:
+
+```bash device
+systemctl status myapp.service --no-pager
+```
+
+`systemctl --failed --no-pager` lists any unit that failed at boot.
+
+The root file system is read-only; the writable layer is backed by the `userdata` partition, so the files you add stay across reboots. Keep your own files there and do not overwrite system files; see [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+## Related pages
+
+- [Containers](/docs/core67/application-deployment/containers/): run your application as a container instead of a service. The first user is not in the `docker` group, so container commands need `sudo`.
+- [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/): device names your application uses.
+- [Get the SDK](/docs/core67/low-level-development/get-the-sdk/): clone the SDK repository and install the cross-compiler.

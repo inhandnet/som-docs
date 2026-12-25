@@ -1,0 +1,42 @@
+---
+title: "Linux communication (RPMsg)"
+description: "Exchange messages between Linux and Core67 R5F firmware over RPMsg."
+sidebar_position: 37
+---
+
+# Linux communication (RPMsg)
+
+RPMsg carries messages between your R5F firmware and Linux. Use it when a Linux program needs to send commands to your firmware and receive results back.
+
+## What is set up on the board
+
+The RPMsg parts are built as kernel modules:
+
+| Module | Kernel configuration | Role |
+| --- | --- | --- |
+| `ti_k3_r5_remoteproc` | `CONFIG_TI_K3_R5_REMOTEPROC=m` | Loads and starts the R5F firmware |
+| OMAP mailbox | `CONFIG_OMAP2PLUS_MBOX=m` | Carries the interrupts between Linux and the R5F |
+| `rpmsg_ctrl` | `CONFIG_RPMSG_CTRL=m` | Lets a Linux application create endpoints |
+| `rpmsg_char` | `CONFIG_RPMSG_CHAR=m` | Gives the application a device for each endpoint |
+
+The firmware side comes from your build with the TI MCU+ SDK for J722S.
+
+## Load the RPMsg modules
+
+Load the modules before you run an application that talks to a core:
+
+```bash device
+sudo modprobe rpmsg_ctrl rpmsg_char
+```
+
+Check that the modules are loaded with `lsmod | grep rpmsg`.
+
+## Test the path end to end
+
+1. Build an IPC echo firmware from the TI MCU+ SDK for J722S. Before you run it, follow the notes in [Using a TI IPC echo example](/docs/core67/real-time-cores/build-and-run/#using-a-ti-ipc-echo-example): check the memory map and synchronize only with running peers.
+2. Load and start it on the core you want to use; see [Build and run firmware](/docs/core67/real-time-cores/build-and-run/).
+3. Run the echo test of the MCU+ SDK from Linux and check that each sent message comes back.
+
+When your firmware starts and announces an RPMsg endpoint, the kernel logs a `virtio_rpmsg_bus ... creating channel` line for it. The boot log excerpt in [Find the core](/docs/core67/real-time-cores/build-and-run/#find-the-core) shows the two channels that the device manager core announces at boot. The shipped image starts no firmware on the two application cores, so those are the only RPMsg channels until your firmware runs and adds its own.
+
+This page describes the message path and the steps to verify it. It does not include measured round-trip numbers; measure the latency with your own firmware under your intended load.

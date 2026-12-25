@@ -1,0 +1,40 @@
+---
+title: "SDK setup"
+description: "Build Core67 R5F firmware with the TI MCU+ SDK for J722S on your host computer."
+sidebar_position: 35
+---
+
+# SDK setup
+
+R5F firmware is built on your computer with the TI MCU+ SDK for J722S. The board only runs the finished firmware file; see [Build and run firmware](/docs/core67/real-time-cores/build-and-run/).
+
+## The two SDKs
+
+| SDK | What it does for you |
+| --- | --- |
+| Core67 SDK V1.0.0 ([github.com/inhandnet/Core67](https://github.com/inhandnet/Core67)) | Builds the boot firmware, the Linux kernel and the system images of the board. It does not build your R5F application. |
+| TI MCU+ SDK for J722S | Builds your R5F firmware. It provides the compiler, SysConfig and the IPC examples. |
+
+The Core67 SDK V1.0.0 is based on TI Processor SDK Linux for J722S 11.02.02.05. That SDK provides the Linux and boot sources of the board; it does not build your R5F application firmware.
+
+## Before you build
+
+1. Install the TI MCU+ SDK for J722S on your host and follow the TI getting-started guide of that SDK to set up its compiler and SysConfig.
+2. Check your firmware's memory map against the Core67 layout before you build. Link the load segments to the ranges in [Overview](/docs/core67/real-time-cores/overview/) and keep them out of the DMA, guard and device manager ranges.
+3. If you start from a TI IPC echo example, remove logging on MCU_UART0 first. Linux uses that UART as `ttyS1` (RS-485 port P7).
+
+:::warning
+Runtime writes outside the reserved ranges of your core can corrupt other firmware or Linux, even if the firmware loads. Check each load segment, including its end address.
+:::
+
+:::note
+The Core67 SDK README documents the firmware file names and the DDR ranges for each core in "Run Firmware on a Real-Time Core" (Section 10.1). Check your linker settings against that section before you build.
+:::
+
+## What you build
+
+The result is a firmware ELF for the R5F, for example `my-firmware.xer5f`. You copy that file to the board and load it through remoteproc as described in [Build and run firmware](/docs/core67/real-time-cores/build-and-run/). On the board, a state of `running` and text in the trace log confirm that your firmware started.
+
+The image ships without firmware for the two application cores, so the first load is done by hand. To start your firmware at every boot, save it in `/lib/firmware` under the file name that Linux expects for that core, listed in [Overview](/docs/core67/real-time-cores/overview/#which-cores-you-can-use).
+
+Next: [Build and run firmware](/docs/core67/real-time-cores/build-and-run/).

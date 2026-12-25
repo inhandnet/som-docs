@@ -1,0 +1,703 @@
+---
+title: "Storage & boot"
+description: "Boot sequence, full boot log, eMMC partition layout, where data is kept, and booting from an SD card installer."
+sidebar_position: 15
+---
+
+# Storage & boot
+
+Core67 boots from its 8 GB eMMC. The boot ROM, U-Boot SPL and U-Boot verify the images before they run, and the kernel runs from a read-only, dm-verity-protected root file system. This page explains the boot sequence, the eMMC layout, where your data is kept, and how the board starts from an SD card installer. To write an installer card, see [Install the OS](/docs/core67/getting-started/install-os/).
+
+## Boot sequence
+
+Watch the boot on the [serial console](/docs/core67/low-level-development/serial-console/) at 115200 8N1.
+
+| Stage | What happens | What you see on the serial console |
+| --- | --- | --- |
+| Boot ROM and first SPL stage | The boot ROM starts the Cortex-R5F SPL from the eMMC. The SPL loads the TI system firmware and holds the PMIC watchdog. | `PMIC watchdog: on hold`, `Trying to boot from MMC1` |
+| TF-A (BL31) | Trusted Firmware-A 2.13 starts on the Cortex-A53. | `NOTICE:  BL31: v2.13.0(release):11.02.02.05` |
+| U-Boot | U-Boot SPL and U-Boot 2025.01 load from the `loader` partition on the eMMC (`mmc0`). They verify each image against RSA-4096 signatures, print the boot medium and the active slot, and check the SD card for an installer payload. | `U-Boot 2025.01-core67-1.0.0`, `startup: boot medium eMMC (mmc0)`, `startup: mmc0 slot A` |
+| Kernel FIT | U-Boot loads the signed FIT with Linux 6.12.57 and starts it. | `Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK`, `Starting kernel ...` |
+| Linux | The kernel mounts the read-only root file system of the active slot (partition 3). The initramfs verifies it with dm-verity and puts the writable layer on `/userdata`. | `Linux version 6.12.57-core67`, `som-init: slot A rootfs verified` |
+| Login prompt | Debian 13 finishes starting, and the console shows the login prompt. | `Debian GNU/Linux 13 core67 ttyS2`, `core67 login:` |
+
+## Full boot log
+
+The following log shows a complete normal start, from power-on to the login prompt. It was recorded on a Core67-EVM running firmware V1.0.0 on the first boot after installation, so it also shows the initial setup. Long hash values are left out.
+
+```text output
+U-Boot SPL 2025.01-core67-1.0.0 (Dec 25 2026 - 07:04:24 +0000)
+SYSFW ABI: 4.0 (firmware rev 0x000b '11.2.14--v11.02.14 (Fancy Rat)')
+SPL initial stack usage: 17048 bytes
+PMIC watchdog: on hold
+Trying to boot from MMC1
+Authentication passed
+Authentication passed
+Authentication passed
+Authentication passed
+Authentication passed
+Starting ATF on ARM64 core...
+
+NOTICE:  BL31: v2.13.0(release):11.02.02.05
+NOTICE:  BL31: Built : 00:00:00, Jan  1 2026
+
+U-Boot SPL 2025.01-core67-1.0.0 (Dec 25 2026 - 07:04:24 +0000)
+SYSFW ABI: 4.0 (firmware rev 0x000b '11.2.14--v11.02.14 (Fancy Rat)')
+DM ABI: 3.0 (firmware ver 0x000b 'MSDK.11.02.02.01--v11.02.14' patch_ver: 14)
+Trying to boot from MMC1
+## Checking hash(es) for config conf-0 ... sha512,rsa4096:custMpk+ OK
+## Checking hash(es) for Image uboot ... sha512+ OK
+Authentication passed
+## Checking hash(es) for Image fdt-0 ... sha512+ OK
+Authentication passed
+
+
+U-Boot 2025.01-core67-1.0.0 (Dec 25 2026 - 07:04:24 +0000)
+
+SoC:   J722S SR1.0 HS-FS
+Model: InHand Core67
+DRAM:  1 GiB
+Core:  43 devices, 21 uclasses, devicetree: separate
+MMC:   mmc@fa10000: 0, mmc@fa00000: 1
+In:    nulldev
+Out:   serial
+Err:   serial
+startup: boot medium eMMC (mmc0)
+startup: creating complete GPT on mmc0
+Loading Environment from MMC... Reading from MMC(0)... OK
+startup: mmc0 slot A
+## Loading kernel from FIT Image at 85000000 ...
+   Using 'conf-evm' configuration
+   Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK
+   Trying 'kernel' kernel subimage
+     Description:  Linux
+     Type:         Kernel Image
+     Compression:  lz4 compressed
+     Data Start:   0x850000b4
+     Data Size:    9599120 Bytes = 9.2 MiB
+     Architecture: AArch64
+     OS:           Linux
+     Load Address: 0x82400000
+     Entry Point:  0x82400000
+     Hash algo:    sha512
+     Hash value:   [removed]
+   Verifying Hash Integrity ... sha512+ OK
+## Loading ramdisk from FIT Image at 85000000 ...
+   Using 'conf-evm' configuration
+   Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK
+   Trying 'ramdisk' ramdisk subimage
+     Description:  initramfs
+     Type:         RAMDisk Image
+     Compression:  uncompressed
+     Data Start:   0x85927a54
+     Data Size:    4455865 Bytes = 4.2 MiB
+     Architecture: AArch64
+     OS:           Linux
+     Load Address: 0x84000000
+     Entry Point:  unavailable
+     Hash algo:    sha512
+     Hash value:   [removed]
+   Verifying Hash Integrity ... sha512+ OK
+   Loading ramdisk from 0x85927a54 to 0x84000000
+## Loading fdt from FIT Image at 85000000 ...
+   Using 'conf-evm' configuration
+   Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK
+   Trying 'fdt-evm' fdt subimage
+     Description:  Core67 evm
+     Type:         Flat Device Tree
+     Compression:  uncompressed
+     Data Start:   0x85d67914
+     Data Size:    84787 Bytes = 82.8 KiB
+     Architecture: AArch64
+     Load Address: 0x84f00000
+     Hash algo:    sha512
+     Hash value:   [removed]
+   Verifying Hash Integrity ... sha512+ OK
+   Loading fdt from 0x85d67914 to 0x84f00000
+   Booting using the fdt blob at 0x84f00000
+Working FDT set to 84f00000
+   Uncompressing Kernel Image to 82400000
+   Loading Ramdisk to bcb16000, end bcf55db9 ... OK
+   Loading Device Tree to 00000000bcafe000, end 00000000bcb15b32 ... OK
+Working FDT set to bcafe000
+
+Starting kernel ...
+
+[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd034]
+[    0.000000] Linux version 6.12.57-core67 (builder@example) (aarch64-none-linux-gnu-gcc (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 13.3.1 20240614, GNU ld (Arm GNU Toolchain 13.3.Rel1 (Build arm-13.24)) 2.42.0.20240614) #1 SMP PREEMPT_RT Fri Dec 25 07:04:24 UTC 2026
+[    0.000000] KASLR enabled
+[    0.000000] Machine model: InHand Core67 on Core67-EVM
+[    0.000000] efi: UEFI not found.
+[    0.000000] Reserved memory: created CMA memory pool at 0x00000000aca00000, size 256 MiB
+[    0.000000] OF: reserved mem: initialized node linux,cma, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000aca00000..0x00000000bc9fffff (262144 KiB) map reusable linux,cma
+[    0.000000] OF: reserved mem: 0x000000009e800000..0x000000009fffffff (24576 KiB) nomap non-reusable optee@9e800000
+[    0.000000] OF: reserved mem: 0x0000000080000000..0x000000008007ffff (512 KiB) nomap non-reusable tfa@80000000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a0000000, size 1 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a0000000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a0000000..0x00000000a00fffff (1024 KiB) nomap non-reusable memory@a0000000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a0100000, size 15 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a0100000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a0100000..0x00000000a0ffffff (15360 KiB) nomap non-reusable memory@a0100000
+[    0.000000] OF: reserved mem: 0x00000000a13f0000..0x00000000a13fffff (64 KiB) nomap non-reusable memory@a13f0000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a1000000, size 1 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a1000000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a1000000..0x00000000a10fffff (1024 KiB) nomap non-reusable memory@a1000000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a1100000, size 2 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a1100000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a1100000..0x00000000a13effff (3008 KiB) nomap non-reusable memory@a1100000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a1400000, size 12 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a1400000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a1400000..0x00000000a1ffffff (12288 KiB) nomap non-reusable memory@a1400000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a2000000, size 1 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a2000000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a2000000..0x00000000a20fffff (1024 KiB) nomap non-reusable memory@a2000000
+[    0.000000] Reserved memory: created DMA memory pool at 0x00000000a2100000, size 15 MiB
+[    0.000000] OF: reserved mem: initialized node memory@a2100000, compatible id shared-dma-pool
+[    0.000000] OF: reserved mem: 0x00000000a2100000..0x00000000a2ffffff (15360 KiB) nomap non-reusable memory@a2100000
+[    0.000000] OF: reserved mem: 0x00000000a5000000..0x00000000a6bfffff (28672 KiB) nomap non-reusable memory@a5000000
+[    0.000000] Zone ranges:
+[    0.000000]   DMA      [mem 0x0000000080000000-0x00000000bfffffff]
+[    0.000000]   DMA32    empty
+[    0.000000]   Normal   empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000080000000-0x000000008007ffff]
+[    0.000000]   node   0: [mem 0x0000000080080000-0x000000009e7fffff]
+[    0.000000]   node   0: [mem 0x000000009e800000-0x00000000a2ffffff]
+[    0.000000]   node   0: [mem 0x00000000a3000000-0x00000000a4ffffff]
+[    0.000000]   node   0: [mem 0x00000000a5000000-0x00000000a6bfffff]
+[    0.000000]   node   0: [mem 0x00000000a6c00000-0x00000000bfffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000080000000-0x00000000bfffffff]
+[    0.000000] psci: probing for conduit method from DT.
+[    0.000000] psci: PSCIv1.1 detected in firmware.
+[    0.000000] psci: Using standard PSCI v0.2 function IDs
+[    0.000000] psci: Trusted OS migration not required
+[    0.000000] psci: SMC Calling Convention v1.5
+[    0.000000] percpu: Embedded 21 pages/cpu s48176 r8192 d29648 u86016
+[    0.000000] Detected VIPT I-cache on CPU0
+[    0.000000] CPU features: detected: GIC system register CPU interface
+[    0.000000] CPU features: kernel page table isolation disabled by kernel configuration
+[    0.000000] CPU features: detected: ARM erratum 845719
+[    0.000000] alternatives: applying boot alternatives
+[    0.000000] Kernel command line: console=ttyS2,115200n8 rauc.slot=A som.bootdev=mmc0 som.device_type=HS-FS gpt som.gpt=created
+[    0.000000] Dentry cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 65536 (order: 7, 524288 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 262144
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] software IO TLB: SWIOTLB bounce buffer size adjusted to 1MB
+[    0.000000] software IO TLB: area num 4.
+[    0.000000] software IO TLB: mapped [mem 0x00000000bec80000-0x00000000bed80000] (1MB)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.000000] rcu: Preemptible hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=512 to nr_cpu_ids=4.
+[    0.000000] rcu: 	RCU_SOFTIRQ processing moved to rcuc kthreads.
+[    0.000000] 	No expedited grace period (rcu_normal_after_boot).
+[    0.000000] 	Trampoline variant of Tasks RCU enabled.
+[    0.000000] 	Tracing variant of Tasks RCU enabled.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 100 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+[    0.000000] RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[    0.000000] RCU Tasks Trace: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] GICv3: GIC: Using split EOI/Deactivate mode
+[    0.000000] GICv3: 256 SPIs implemented
+[    0.000000] GICv3: 0 Extended SPIs implemented
+[    0.000000] Root IRQ handler: gic_handle_irq
+[    0.000000] GICv3: GICv3 features: 16 PPIs
+[    0.000000] GICv3: GICD_CTRL.DS=0, SCR_EL3.FIQ=1
+[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x0000000001880000
+[    0.000000] ITS [mem 0x01820000-0x0182ffff]
+[    0.000000] GIC: enabling workaround for ITS: Socionext Synquacer pre-ITS
+[    0.000000] ITS@0x0000000001820000: Devices Table too large, reduce ids 20->19
+[    0.000000] ITS@0x0000000001820000: allocated 524288 Devices @80c00000 (flat, esz 8, psz 64K, shr 0)
+[    0.000000] ITS: using cache flushing for cmd queue
+[    0.000000] GICv3: using LPI property table @0x0000000080450000
+[    0.000000] GIC: using cache flushing for LPI property table
+[    0.000000] GICv3: CPU0: using allocated LPI pending table @0x0000000080460000
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] arch_timer: cp15 timer(s) running at 200.00MHz (phys).
+[    0.000000] clocksource: arch_sys_counter: mask: 0x3ffffffffffffff max_cycles: 0x2e2049d3e8, max_idle_ns: 440795210634 ns
+[    0.000000] sched_clock: 58 bits at 200MHz, resolution 5ns, wraps every 4398046511102ns
+[    0.000436] Console: colour dummy device 80x25
+[    0.000495] Calibrating delay loop (skipped), value calculated using timer frequency.. 400.00 BogoMIPS (lpj=200000)
+[    0.000505] pid_max: default: 32768 minimum: 301
+[    0.000591] LSM: initializing lsm=capability
+[    0.000710] Mount-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.000719] Mountpoint-cache hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.002799] rcu: Hierarchical SRCU implementation.
+[    0.002810] rcu: 	Max phase no-delay instances is 400.
+[    0.003072] Timer migration: 1 hierarchy levels; 8 children per group; 1 crossnode level
+[    0.003245] EFI services will not be available.
+[    0.003436] smp: Bringing up secondary CPUs ...
+[    0.004271] Detected VIPT I-cache on CPU1
+[    0.004347] GICv3: CPU1: found redistributor 1 region 0:0x00000000018a0000
+[    0.004362] GICv3: CPU1: using allocated LPI pending table @0x0000000080470000
+[    0.004410] CPU1: Booted secondary processor 0x0000000001 [0x410fd034]
+[    0.005307] Detected VIPT I-cache on CPU2
+[    0.005366] GICv3: CPU2: found redistributor 2 region 0:0x00000000018c0000
+[    0.005378] GICv3: CPU2: using allocated LPI pending table @0x0000000080480000
+[    0.005413] CPU2: Booted secondary processor 0x0000000002 [0x410fd034]
+[    0.006242] Detected VIPT I-cache on CPU3
+[    0.006303] GICv3: CPU3: found redistributor 3 region 0:0x00000000018e0000
+[    0.006315] GICv3: CPU3: using allocated LPI pending table @0x0000000080490000
+[    0.006346] CPU3: Booted secondary processor 0x0000000003 [0x410fd034]
+[    0.006471] smp: Brought up 1 node, 4 CPUs
+[    0.006477] SMP: Total of 4 processors activated.
+[    0.006479] CPU: All CPU(s) started at EL2
+[    0.006483] CPU features: detected: 32-bit EL0 Support
+[    0.006487] CPU features: detected: CRC32 instructions
+[    0.006520] alternatives: applying system-wide alternatives
+[    0.006893] Memory: 631512K/1048576K available (11648K kernel code, 1210K rwdata, 3708K rodata, 2368K init, 618K bss, 146904K reserved, 262144K cma-reserved)
+[    0.007673] devtmpfs: initialized
+[    0.021288] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 1911260446275000 ns
+[    0.021311] futex hash table entries: 1024 (order: 4, 65536 bytes, linear)
+[    0.028754] 2G module region forced by RANDOMIZE_MODULE_REGION_FULL
+[    0.028786] 0 pages in range for non-PLT usage
+[    0.028791] 519344 pages in range for PLT usage
+[    0.029046] pinctrl core: initialized pinctrl subsystem
+[    0.029638] DMI not present or invalid.
+[    0.030229] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.031283] DMA: preallocated 128 KiB GFP_KERNEL pool for atomic allocations
+[    0.031658] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[    0.032044] DMA: preallocated 128 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    0.032119] audit: initializing netlink subsys (disabled)
+[    0.032375] audit: type=2000 audit(0.032:1): state=initialized audit_enabled=0 res=1
+[    0.032878] thermal_sys: Registered thermal governor 'step_wise'
+[    0.033076] ASID allocator initialised with 65536 entries
+[    0.040397] /bus@f0000/interrupt-controller@1800000: Fixed dependency cycle(s) with /bus@f0000/interrupt-controller@1800000
+[    0.040677] /bus@f0000/dss@30200000: Fixed dependency cycle(s) with /bus@f0000/dss@30200000/oldi-transmitters/oldi@0
+[    0.040695] /bus@f0000/dss@30200000/oldi-transmitters/oldi@0: Fixed dependency cycle(s) with /bus@f0000/dss@30200000
+[    0.051080] /bus@f0000/dss@30200000: Fixed dependency cycle(s) with /bus@f0000/dss@30200000/oldi-transmitters/oldi@0
+[    0.051119] /bus@f0000/dss@30200000/oldi-transmitters/oldi@0: Fixed dependency cycle(s) with /bus@f0000/dss@30200000
+[    0.053526] /bus@f0000/dss@30200000/oldi-transmitters/oldi@0: Fixed dependency cycle(s) with /panel
+[    0.053598] /panel: Fixed dependency cycle(s) with /bus@f0000/dss@30200000/oldi-transmitters/oldi@0
+[    0.054914] HugeTLB: registered 1.00 GiB page size, pre-allocated 0 pages
+[    0.054924] HugeTLB: 0 KiB vmemmap can be freed for a 1.00 GiB page
+[    0.054928] HugeTLB: registered 32.0 MiB page size, pre-allocated 0 pages
+[    0.054931] HugeTLB: 0 KiB vmemmap can be freed for a 32.0 MiB page
+[    0.054935] HugeTLB: registered 2.00 MiB page size, pre-allocated 0 pages
+[    0.054938] HugeTLB: 0 KiB vmemmap can be freed for a 2.00 MiB page
+[    0.054942] HugeTLB: registered 64.0 KiB page size, pre-allocated 0 pages
+[    0.054944] HugeTLB: 0 KiB vmemmap can be freed for a 64.0 KiB page
+[    0.056576] k3-chipinfo 43000014.chipid: Family:J722S rev:SR1.0 JTAGID[0x0bba002f] Detected
+[    0.057552] iommu: Default domain type: Translated
+[    0.057562] iommu: DMA domain TLB invalidation policy: strict mode
+[    0.058193] SCSI subsystem initialized
+[    0.058636] usbcore: registered new interface driver usbfs
+[    0.058676] usbcore: registered new interface driver hub
+[    0.058709] usbcore: registered new device driver usb
+[    0.059314] pps_core: LinuxPPS API ver. 1 registered
+[    0.059318] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[    0.059332] PTP clock support registered
+[    0.059364] EDAC MC: Ver: 3.0.0
+[    0.059734] scmi_core: SCMI protocol bus registered
+[    0.060041] FPGA manager framework
+[    0.060142] Advanced Linux Sound Architecture Driver Initialized.
+[    0.061749] vgaarb: loaded
+[    0.062086] clocksource: Switched to clocksource arch_sys_counter
+[    0.062345] VFS: Disk quotas dquot_6.6.0
+[    0.062366] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[    0.069599] NET: Registered PF_INET protocol family
+[    0.069745] IP idents hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.070677] tcp_listen_portaddr_hash hash table entries: 512 (order: 2, 20480 bytes, linear)
+[    0.070703] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.070715] TCP established hash table entries: 8192 (order: 4, 65536 bytes, linear)
+[    0.070872] TCP bind hash table entries: 8192 (order: 7, 655360 bytes, linear)
+[    0.071409] TCP: Hash tables configured (established 8192 bind 8192)
+[    0.071565] UDP hash table entries: 512 (order: 3, 49152 bytes, linear)
+[    0.071628] UDP-Lite hash table entries: 512 (order: 3, 49152 bytes, linear)
+[    0.071865] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.072435] RPC: Registered named UNIX socket transport module.
+[    0.072441] RPC: Registered udp transport module.
+[    0.072444] RPC: Registered tcp transport module.
+[    0.072446] RPC: Registered tcp-with-tls transport module.
+[    0.072448] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[    0.072462] PCI: CLS 0 bytes, default 64
+[    0.072716] Unpacking initramfs...
+[    0.076377] Initialise system trusted keyrings
+[    0.076743] workingset: timestamp_bits=46 max_order=18 bucket_order=0
+[    0.077255] squashfs: version 4.0 (2009/01/31) Phillip Lougher
+[    0.077667] NFS: Registering the id_resolver key type
+[    0.077702] Key type id_resolver registered
+[    0.077706] Key type id_legacy registered
+[    0.077731] nfs4filelayout_init: NFSv4 File Layout Driver Registering...
+[    0.077745] nfs4flexfilelayout_init: NFSv4 Flexfile Layout Driver Registering...
+[    0.125274] Freeing initrd memory: 4348K
+[    0.126945] Key type asymmetric registered
+[    0.126952] Asymmetric key parser 'x509' registered
+[    0.127105] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 244)
+[    0.127110] io scheduler mq-deadline registered
+[    0.127114] io scheduler kyber registered
+[    0.127144] io scheduler bfq registered
+[    0.130588] pinctrl-single 4084000.pinctrl: 34 pins, size 136
+[    0.131890] pinctrl-single f4000.pinctrl: 172 pins, size 688
+[    0.141229] Serial: 8250/16550 driver, 12 ports, IRQ sharing enabled
+[    0.153356] loop: module loaded
+[    0.154430] megasas: 07.727.03.00-rc1
+[    0.159373] tun: Universal TUN/TAP device driver, 1.6
+[    0.160473] VFIO - User Level meta-driver version: 0.3
+[    0.161948] usbcore: registered new interface driver usb-storage
+[    0.162720] i2c_dev: i2c /dev entries driver
+[    0.163785] device-mapper: ioctl: 4.48.0-ioctl (2023-03-01) initialised: dm-devel@lists.linux.dev
+[    0.164333] sdhci: Secure Digital Host Controller Interface driver
+[    0.164337] sdhci: Copyright(c) Pierre Ossman
+[    0.164602] sdhci-pltfm: SDHCI platform and OF driver helper
+[    0.166389] usbcore: registered new interface driver usbhid
+[    0.166393] usbhid: USB HID core driver
+[    0.167362] optee: probing for conduit method.
+[    0.167396] optee: revision 4.7
+[    0.167750] optee: dynamic shared memory is enabled
+[    0.168424] optee: initialized driver
+[    0.168524] random: crng init done
+[    0.170592] NET: Registered PF_PACKET protocol family
+[    0.170674] Key type dns_resolver registered
+[    0.181337] Loading compiled-in X.509 certificates
+[    0.198464] ti-sci 44043000.system-controller: ABI: 4.0 (firmware rev 0x000b '11.2.14--v11.02.14 (Fancy Rat)')
+[    0.258806] omap_i2c 4900000.i2c: bus 0 rev0.12 at 400 kHz
+[    0.260351] omap_i2c 2b200000.i2c: bus 1 rev0.12 at 400 kHz
+[    0.273474] i2c i2c-2: Added multiplexed i2c bus 3
+[    0.274013] i2c i2c-2: Added multiplexed i2c bus 4
+[    0.274248] i2c i2c-2: Added multiplexed i2c bus 5
+[    0.274444] i2c i2c-2: Added multiplexed i2c bus 6
+[    0.274617] i2c i2c-2: Added multiplexed i2c bus 7
+[    0.274789] i2c i2c-2: Added multiplexed i2c bus 8
+[    0.274959] i2c i2c-2: Added multiplexed i2c bus 9
+[    0.275150] i2c i2c-2: Added multiplexed i2c bus 10
+[    0.275159] pca954x 2-0070: registered 8 multiplexed busses for I2C switch pca9548
+[    0.275386] omap_i2c 20000000.i2c: bus 2 rev0.12 at 400 kHz
+[    0.277059] omap_i2c 20010000.i2c: bus 11 rev0.12 at 100 kHz
+[    0.277617] ti-sci-intr 4210000.interrupt-controller: Interrupt Router 5 domain created
+[    0.277761] ti-sci-intr bus@f0000:interrupt-controller@a00000: Interrupt Router 3 domain created
+[    0.278011] ti-sci-inta 48000000.interrupt-controller: Interrupt Aggregator domain 28 created
+[    0.278350] ti-sci-inta 4e400000.interrupt-controller: Interrupt Aggregator domain 200 created
+[    0.280298] 2b300000.serial: ttyS0 at MMIO 0x2b300000 (irq = 24, base_baud = 3000000) is a 8250
+[    0.282209] ti-udma 485c0100.dma-controller: Number of rings: 82
+[    0.285039] ti-udma 485c0100.dma-controller: Channels: 44 (bchan: 16, tchan: 12, rchan: 16)
+[    0.287977] ti-udma 485c0000.dma-controller: Number of rings: 150
+[    0.293650] ti-udma 485c0000.dma-controller: Channels: 35 (tchan: 20, rchan: 15)
+[    0.296098] ti-udma 4e230000.dma-controller: Number of rings: 40
+[    0.299345] ti-udma 4e230000.dma-controller: Channels: 40 (bchan: 0, tchan: 8, rchan: 32)
+[    0.303252] 4a00000.serial: ttyS1 at MMIO 0x4a00000 (irq = 309, base_baud = 3000000) is a 8250
+[    0.304887] 2800000.serial: ttyS2 at MMIO 0x2800000 (irq = 310, base_baud = 3000000) is a 8250
+[    0.304967] printk: legacy console [ttyS2] enabled
+[    0.313135] 2810000.serial: ttyS3 at MMIO 0x2810000 (irq = 311, base_baud = 3000000) is a 8250
+[    0.314746] 2820000.serial: ttyS4 at MMIO 0x2820000 (irq = 312, base_baud = 3000000) is a 8250
+[    0.316302] 2830000.serial: ttyS5 at MMIO 0x2830000 (irq = 313, base_baud = 3000000) is a 8250
+[    0.317779] 2840000.serial: ttyS6 at MMIO 0x2840000 (irq = 314, base_baud = 3000000) is a 8250
+[    0.319336] 2850000.serial: ttyS7 at MMIO 0x2850000 (irq = 315, base_baud = 3000000) is a 8250
+[    0.320858] 2860000.serial: ttyS8 at MMIO 0x2860000 (irq = 316, base_baud = 3000000) is a 8250
+[    0.321711] am65-cpsw-nuss 8000000.ethernet: initializing am65 cpsw nuss version 0x6BA01903, cpsw version 0x6BA81903 Ports: 3 quirks:00000006
+[    0.355102] davinci_mdio 8000f00.mdio: davinci mdio revision 17.7, bus freq 1000000
+[    0.356167] am65-cpsw-nuss 8000000.ethernet: initialized cpsw ale version 1.5
+[    0.356178] am65-cpsw-nuss 8000000.ethernet: ALE Table size 512, Policers 32
+[    0.356896] am65-cpsw-nuss 8000000.ethernet: CPTS ver 0x4e8a010d, freq:500000000, add_val:1 pps:0
+[    0.509575] am65-cpsw-nuss 8000000.ethernet: set new flow-id-base 19
+[    0.515794] xhci-hcd xhci-hcd.0.auto: xHCI Host Controller
+[    0.515827] xhci-hcd xhci-hcd.0.auto: new USB bus registered, assigned bus number 1
+[    0.515960] xhci-hcd xhci-hcd.0.auto: USB3 root hub has no ports
+[    0.515967] xhci-hcd xhci-hcd.0.auto: hcc params 0x0258fe6d hci version 0x110 quirks 0x0000808020000010
+[    0.516196] xhci-hcd xhci-hcd.0.auto: irq 327, io mem 0x31000000
+[    0.516996] hub 1-0:1.0: USB hub found
+[    0.517027] hub 1-0:1.0: 1 port detected
+[    0.519055] rtc-ti-k3 2b1f0000.rtc: registered as rtc1
+[    0.522527] mmc0: CQHCI version 5.10
+[    0.547148] rtc-pcf8563 0-0051: registered as rtc0
+[    0.547492] rtc-pcf8563 0-0051: setting system clock to 2026-12-25T08:38:20 UTC (1798187900)
+[    0.566504] mmc0: SDHCI controller on fa10000.mmc [fa10000.mmc] using ADMA 64-bit
+[    0.582099] davinci_mdio 8000f00.mdio: davinci mdio revision 17.7, bus freq 1000000
+[    0.587452] davinci_mdio 8000f00.mdio: phy[15]: device 8000f00.mdio:0f, driver TI DP83867
+[    0.589063] sdhci-am654 fa00000.mmc: Got CD GPIO
+[    0.589458] sdhci-am654 fa20000.mmc: allocated mmc-pwrseq
+[    0.589655] mmc2: CQHCI version 5.10
+[    0.589696] mmc1: CQHCI version 5.10
+[    0.589884] input: gpio-keys as /devices/platform/gpio-keys/input/input0
+[    0.590881] clk: Disabling unused clocks
+[    0.597502] PM: genpd: Disabling unused power domains
+[    0.597693] ALSA device list:
+[    0.597698]   No soundcards found.
+[    0.641462] mmc0: Command Queue Engine enabled
+[    0.641481] mmc0: new HS200 MMC card at address 0001
+[    0.642274] mmcblk0: mmc0:0001 8GTF4R 7.28 GiB
+[    0.642478] mmc1: SDHCI controller on fa00000.mmc [fa00000.mmc] using ADMA 64-bit
+[    0.645214]  mmcblk0: p1 p2 p3 p4 p5 p6 p7 p8
+[    0.646532] mmcblk0boot0: mmc0:0001 8GTF4R 4.00 MiB
+[    0.647661] mmcblk0boot1: mmc0:0001 8GTF4R 4.00 MiB
+[    0.648989] mmcblk0rpmb: mmc0:0001 8GTF4R 512 KiB, chardev (239:0)
+[    0.691660] mmc2: SDHCI controller on fa20000.mmc [fa20000.mmc] using ADMA 64-bit
+[    0.697138] sdhci-am654 fa20000.mmc: card claims to support voltages below defined range
+[    0.725153] mmc2: new ultra high speed DDR50 SDIO card at address 0001
+[    1.738100] usb 1-1: new high-speed USB device number 2 using xhci-hcd
+[    2.250440] Freeing unused kernel memory: 2368K
+[    2.250540] Run /init as init process
+[    2.300207] device-mapper: verity: sha256 using shash "sha256-ce"
+[    2.314200] erofs: (device dm-0): mounted with root inode @ nid 37.
+[    2.314857] som-init: slot A rootfs verified (/dev/mmcblk0p3)
+[    2.410017] som-init: userdata: blank, creating ext4
+[    2.466869] usb 1-1: USB disconnect, device number 2
+[    2.641539] EXT4-fs (mmcblk0p8): mounted filesystem 00000000-0000-4000-8000-000000000001 r/w with ordered data mode. Quota mode: none.
+[    2.727510] som-init: persist: blank, creating ext4
+[    2.763163] usb 1-1: new high-speed USB device number 3 using xhci-hcd
+[    2.785646] EXT4-fs (mmcblk0p7): mounted filesystem 00000000-0000-4000-8000-000000000002 r/w with ordered data mode. Quota mode: none.
+[    2.863335] som-init: audit: blank, creating ext4
+[    2.887482] usb 1-1: config 1 has an invalid interface number: 8 but max is 7
+[    2.887504] usb 1-1: config 1 has no interface number 6
+[    2.887517] usb 1-1: config 1 interface 0 altsetting 0 endpoint 0x81 has an invalid bInterval 32, changing to 9
+[    2.917941] EXT4-fs (mmcblk0p6): mounted filesystem 00000000-0000-4000-8000-000000000003 r/w with ordered data mode. Quota mode: none.
+[    3.200266] NET: Registered PF_INET6 protocol family
+[    3.201304] Segment Routing with IPv6
+[    3.201336] In-situ OAM (IOAM) with IPv6
+
+Welcome to Debian GNU/Linux 13 (trixie)!
+
+[  OK  ] Reached target swap.target - Swaps.
+[  OK  ] Listening on systemd-journald-dev-…socket - Journal Socket (/dev/log).
+[  OK  ] Listening on systemd-journald.socket - Journal Sockets.
+[  OK  ] Listening on systemd-udevd-control.socket - udev Control Socket.
+[  OK  ] Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+         Mounting dev-hugepages.mount - Huge Pages File System...
+         Mounting dev-mqueue.mount - POSIX Message Queue File System...
+         Mounting run-lock.mount - Legacy Locks Directory /run/lock...
+         Mounting sys-kernel-debug.mount - Kernel Debug File System...
+         Mounting tmp.mount - Temporary Directory /tmp...
+         Starting kmod-static-nodes.service…eate List of Static Device Nodes...
+         Starting systemd-journald.service - Journal Service...
+         Starting systemd-modules-load.service - Load Kernel Modules...
+         Starting systemd-remount-fs.servic…unt Root and Kernel File Systems...
+         Starting systemd-udev-load-credent…Load udev Rules from Credentials...
+         Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[  OK  ] Mounted dev-hugepages.mount - Huge Pages File System.
+[  OK  ] Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[  OK  ] Mounted run-lock.mount - Legacy Locks Directory /run/lock.
+[  OK  ] Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[  OK  ] Mounted tmp.mount - Temporary Directory /tmp.
+[  OK  ] Finished kmod-static-nodes.service…Create List of Static Device Nodes.
+[  OK  ] Finished systemd-modules-load.service - Load Kernel Modules.
+[  OK  ] Finished systemd-remount-fs.servic…mount Root and Kernel File Systems.
+[  OK  ] Finished systemd-udev-load-credent[    4.369418] systemd-journald[281]: Collecting audit messages is disabled.
+- Load udev Rules from Credentials.
+         Starting systemd-random-seed.service - Load/Save OS Random Seed...
+         Starting systemd-sysctl.service - Apply Kernel Variables...
+         Starting systemd-tmpfiles-setup-de… Device Nodes in /dev gracefully...
+[  OK  ] Started systemd-journald.service - Journal Service.
+         Starting systemd-journal-flush.ser…sh Journal to Persistent Storage...
+[  OK  ] Finished systemd-random-seed.service - Load/Save OS Random Seed.
+[  OK  ] Finished systemd-tmpfiles-setup-de…ic Device Nodes in /dev gracefully.
+[  OK  ] Finished systemd-sysctl.service - Apply Kernel Variables.
+         Starting systemd-sysusers.service - Create[    4.618230] systemd-journald[281]: Received client request to flush runtime journal.
+ System Users...
+[  OK  ] Finished systemd-journal-flush.ser…lush Journal to Persistent Storage.
+[  OK  ] Finished systemd-sysusers.service - Create System Users.
+         Starting systemd-tmpfiles-setup-de…eate Static Device Nodes in /dev...
+[  OK  ] Finished systemd-tmpfiles-setup-de…Create Static Device Nodes in /dev.
+[  OK  ] Reached target local-fs-pre.target…Preparation for Local File Systems.
+[  OK  ] Reached target local-fs.target - Local File Systems.
+         Starting systemd-tmpfiles-setup.se…ate System Files and Directories...
+         Starting systemd-udevd.service - R…ager for Device Events and Files...
+[  OK  ] Finished systemd-tmpfiles-setup.se…reate System Files and Directories.
+         Starting ldconfig.service - Rebuild Dynamic Linker Cache...
+         Starting som-enroll.service - Enroll the first local administrator...
+         Starting systemd-journal-catalog-u…ervice - Rebuild Journal Catalog...
+[  OK  ] Finished systemd-udev-trigger.service - Coldplug All udev Devices.
+[  OK  ] Started som-enroll.service - Enroll the first local administrator.
+[  OK  ] Reached target som-enroll.target -…ccount setup on the serial console.
+[  OK  ] Finished systemd-journal-catalog-u….service - Rebuild Journal Catalog.
+[  OK  ] Started systemd-udevd.service - Ru…anager for Device Events and Files.
+[    5.676872] am65-cpsw-nuss 8000000.ethernet end0: renamed from eth0
+[    5.729346] am65-cpsw-nuss 8000000.ethernet end1: renamed from eth1
+[  OK  ] Finished ldconfig.service - Rebuild Dynamic Linker Cache.
+         Starting systemd-update-done.service - Update is Completed...
+[  OK  ] Finished systemd-update-done.service - Update is Completed.
+[  OK  ] Reached target sysinit.target - System Initialization.
+ssh-keygen: generating new host keys: RSA [    6.779844] CAN device driver interface
+[    6.801435] m_can_platform 4e08000.can: m_can device registered (irq=531, version=32)
+[    6.814543] m_can_platform 4e18000.can: m_can device registered (irq=532, version=32)
+[    6.819038] m_can_platform 20701000.can: m_can device registered (irq=533, version=32)
+[    6.839622] m_can_platform 20711000.can: m_can device registered (irq=534, version=32)
+[    6.875881] omap-mailbox 29000000.mailbox: omap mailbox rev 0x66fca100
+[    6.877508] omap-mailbox 29010000.mailbox: omap mailbox rev 0x66fca100
+[    6.877799] omap-mailbox 29030000.mailbox: omap mailbox rev 0x66fca100
+[    7.299545] platform 79000000.r5f: configured R5F for remoteproc mode
+[    7.300311] platform 79000000.r5f: assigned reserved memory node memory@a1000000
+[    7.301300] remoteproc remoteproc0: 79000000.r5f is available
+[    7.320215] platform 78000000.r5f: R5F core may have been powered on by a different host, programmed state (0) != actual state (1)
+[    7.321291] platform 78000000.r5f: configured R5F for IPC-only mode
+[    7.321465] platform 78000000.r5f: assigned reserved memory node memory@a0000000
+[    7.373965] remoteproc remoteproc1: 78000000.r5f is available
+[    7.374055] remoteproc remoteproc1: attaching to 78000000.r5f
+[    7.393138] rproc-virtio rproc-virtio.2.auto: assigned reserved memory node memory@a0000000
+[    7.408936] virtio_rpmsg_bus virtio0: rpmsg host is online
+[    7.408987] rproc-virtio rproc-virtio.2.auto: registered virtio0 (type 7)
+[    7.408995] remoteproc remoteproc1: remote processor 78000000.r5f is now attached
+[    7.409620] virtio_rpmsg_bus virtio0: creating channel rpmsg-client-sample addr 0xd
+[    7.409830] virtio_rpmsg_bus virtio0: creating channel rpmsg_chrdev addr 0xe
+[    7.440115] platform 78400000.r5f: configured R5F for remoteproc mode
+[    7.440645] platform 78400000.r5f: assigned reserved memory node memory@a2000000
+[    7.447439] remoteproc remoteproc2: 78400000.r5f is available
+[    7.475178] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.637959] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.660365] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.666646] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.672429] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.718322] usbcore: registered new interface driver option
+[    7.718440] usbserial: USB Serial support registered for GSM modem (1-port)
+[    7.718681] option 1-1:1.2: GSM modem (1-port) converter detected
+[    7.738901] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB0
+[    7.744889] option 1-1:1.3: GSM modem (1-port) converter detected
+[    7.751390] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB1
+[    7.751618] option 1-1:1.4: GSM modem (1-port) converter detected
+[    7.752135] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB2
+[    7.752328] option 1-1:1.5: GSM modem (1-port) converter detected
+[    7.752677] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB3
+[    7.752823] option 1-1:1.7: GSM modem (1-port) converter detected
+[    7.753248] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB4
+[    7.753422] option 1-1:1.8: GSM modem (1-port) converter detected
+[    7.753724] usb 1-1: GSM modem (1-port) converter now attached to ttyUSB5
+[    7.759160] tidss 30200000.dss: WA for erratum i2097: OVR layer disable uses non-visible area
+[    7.774461] [drm] Initialized tidss 1.0.0 for 30200000.dss on minor 0
+[    7.805399] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    7.832798] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    7.834713] Loaded X.509 cert 'wens: [removed]'
+[    7.859233] Console: switching to colour frame buffer device 128x37
+[    7.870047] tidss 30200000.dss: [drm] fb0: tidssdrmfb frame buffer device
+[    8.057737] rtw_8821cs mmc2:0001:1: Firmware version 24.11.0, H2C version 12
+[    8.177701] spi_master spi0: will run message pump with realtime priority
+[    8.186434] mcp251xfd spi0.0 can4: MCP2518FD rev0.0 (-RX_INT -PLL -MAB_NO_WARN +CRC_REG +CRC_RX +CRC_TX +ECC -HD o:20.00MHz c:20.00MHz m:10.00MHz rs:8.50MHz es:0.00MHz rf:8.50MHz ef:0.00MHz) successfully initialized.
+[    8.189812] spi_master spi2: will run message pump with realtime priority
+[    8.197202] mcp251xfd spi2.0 can5: MCP2518FD rev0.0 (-RX_INT -PLL -MAB_NO_WARN +CRC_REG +CRC_RX +CRC_TX +ECC -HD o:20.00MHz c:20.00MHz m:10.00MHz rs:8.50MHz es:0.00MHz rf:8.50MHz ef:0.00MHz) successfully initialized.
+[    8.546643] j721e-pcie f102000.pcie: host bridge /bus@f0000/pcie@f102000 ranges:
+[    8.546698] j721e-pcie f102000.pcie:       IO 0x0600001000..0x0600100fff -> 0x0000001000
+[    8.546719] j721e-pcie f102000.pcie:      MEM 0x0600101000..0x06ffffffff -> 0x0000101000
+[    8.546736] j721e-pcie f102000.pcie:   IB MEM 0x0000000000..0xffffffffffff -> 0x0000000000
+[    8.632178] xhci-hcd xhci-hcd.7.auto: xHCI Host Controller
+[    8.632271] xhci-hcd xhci-hcd.7.auto: new USB bus registered, assigned bus number 2
+[    8.632750] xhci-hcd xhci-hcd.7.auto: hcc params 0x200073c9 hci version 0x100 quirks 0x0000002000008010
+[    8.633223] xhci-hcd xhci-hcd.7.auto: irq 594, io mem 0x31210000
+[    8.633483] xhci-hcd xhci-hcd.7.auto: xHCI Host Controller
+[    8.633501] xhci-hcd xhci-hcd.7.auto: new USB bus registered, assigned bus number 3
+[    8.633520] xhci-hcd xhci-hcd.7.auto: Host supports USB 3.0 SuperSpeed
+[    8.635635] hub 2-0:1.0: USB hub found
+[    8.636200] hub 2-0:1.0: 1 port detected
+[    8.638643] usb usb3: We don't know the algorithms for LPM for this host, disabling LPM.
+[    8.645396] hub 3-0:1.0: USB hub found
+[    8.648150] hub 3-0:1.0: 1 port detected
+[    9.163189] usb 3-1: new SuperSpeed USB device number 2 using xhci-hcd
+[    9.176404] usb-storage 3-1:1.0: USB Mass Storage device detected
+[    9.176933] scsi host0: usb-storage 3-1:1.0
+[    9.659314] j721e-pcie f102000.pcie: PCI host bridge to bus 0000:00
+[    9.659339] pci_bus 0000:00: root bus resource [bus 00-ff]
+[    9.659350] pci_bus 0000:00: root bus resource [io  0x0000-0xfffff] (bus address [0x1000-0x100fff])
+[    9.659357] pci_bus 0000:00: root bus resource [mem 0x600101000-0x6ffffffff] (bus address [0x00101000-0xffffffff])
+[    9.659397] pci 0000:00:00.0: [104c:b010] type 01 class 0x060400 PCIe Root Port
+[    9.659418] pci 0000:00:00.0: PCI bridge to [bus 00]
+[    9.659427] pci 0000:00:00.0:   bridge window [io  0x0000-0x0fff]
+[    9.659433] pci 0000:00:00.0:   bridge window [mem 0x00000000-0x000fffff]
+[    9.659442] pci 0000:00:00.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+[    9.659506] pci 0000:00:00.0: supports D1
+[    9.659511] pci 0000:00:00.0: PME# supported from D0 D1 D3hot
+[    9.662594] pci 0000:00:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+[    9.662952] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[    9.662982] pci 0000:00:00.0: PCI bridge to [bus 01]
+[    9.662995] pci_bus 0000:00: resource 4 [io  0x0000-0xfffff]
+[    9.663002] pci_bus 0000:00: resource 5 [mem 0x600101000-0x6ffffffff]
+[    9.673494] pcieport 0000:00:00.0: PME: Signaling with IRQ 597
+[    9.674172] pcieport 0000:00:00.0: AER: enabled with IRQ 597
+[   10.211489] scsi 0:0:0:0: Direct-Access      USB      SanDisk 3.2Gen1 1.00 PQ: 0 ANSI: 7
+[   10.236204] sd 0:0:0:0: [sda] 240328704 512-byte logical blocks: (123 GB/115 GiB)
+[   10.237434] sd 0:0:0:0: [sda] Write Protect is off
+[   10.237841] sd 0:0:0:0: [sda] Write cache: disabled, read cache: enabled, doesn't support DPO or FUA
+[   10.253390]  sda: sda1
+[   10.253794] sd 0:0:0:0: [sda] Attached SCSI removable disk
+ECDSA ED25519
+You will be asked for a new password at the first login.
+256 [removed] root@core67 (ED25519)
+Removed '/etc/systemd/system/default.target'.
+Created symlink '/etc/systemd/system/default.target' -> '/usr/lib/systemd/system/multi-user.target'.
+
+Setup complete. Starting the system. Log in as debian on this console or over SSH.
+[   14.223566] NET: Registered PF_QIPCRTR protocol family
+
+Debian GNU/Linux 13 core67 ttyS2
+
+core67 login: [   14.526601] am65-cpsw-nuss 8000000.ethernet end0: PHY [8000f00.mdio:0f] driver [TI DP83867] (irq=POLL)
+[   14.526629] am65-cpsw-nuss 8000000.ethernet end0: configuring for phy/rgmii-rxid link mode
+[   14.569146] am65-cpsw-nuss 8000000.ethernet end1: configuring for fixed/rmii link mode
+[   14.569241] am65-cpsw-nuss 8000000.ethernet end1: Link is Up - 100Mbps/Full - flow control off
+
+core67 login: debian
+Password [hidden]
+[   18.661616] am65-cpsw-nuss 8000000.ethernet end0: Link is Up - 1Gbps/Full - flow control rx/tx
+You are required to change your password immediately (administrator enforced).
+Changing password for debian.
+Current password [hidden]
+New password [hidden]
+Retype new password [hidden]
+Linux core67 6.12.57-core67 #1 SMP PREEMPT_RT Fri Dec 25 07:04:24 UTC 2026 aarch64
+
+The programs included with the Debian GNU/Linux system are free software;
+the exact distribution terms for each program are described in the
+individual files in /usr/share/doc/*/copyright.
+
+Debian GNU/Linux comes with ABSOLUTELY NO WARRANTY, to the extent
+permitted by applicable law.
+debian@core67:~$ exit
+```
+
+## Partition layout
+
+The eMMC layout is defined in `layout.toml` in the SDK:
+
+| Partition | Start | Size | Contents |
+| --- | ---: | ---: | --- |
+| `loader` | 1 MiB | 15 MiB | `tiboot3.bin`, `tispl.bin`, `u-boot.img` |
+| `boot_a` | 16 MiB | 32 MiB | Signed FIT for slot A |
+| `rootfs_a` | 48 MiB | 384 MiB | Read-only EROFS and dm-verity data for slot A |
+| `boot_b` | 432 MiB | 32 MiB | Signed FIT for slot B |
+| `rootfs_b` | 464 MiB | 384 MiB | Read-only EROFS and dm-verity data for slot B |
+| `audit` | 848 MiB | 32 MiB | Audit log |
+| `persist` | 880 MiB | 32 MiB | Persistent system data |
+| `userdata` | 912 MiB | Remaining space | Writable system layer and user data |
+
+On the device, the partitions appear as `mmcblk0p1` to `mmcblk0p8` in the order of this table, with the eMMC as `mmcblk0`. A newly written image lists only `loader` in its partition table. U-Boot creates the full partition table at first boot and prints `startup: creating complete GPT on mmc0`. Slot A starts as the confirmed system and slot B starts empty. Check the layout on the board with `lsblk`:
+
+```bash device
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+```
+
+The full `lsblk` output is in [Using Core OS](/docs/core67/core-os/using-core-os/#work-with-files-and-storage); the key lines are:
+
+```text output
+mmcblk0        7.3G disk
+`-mmcblk0p8    6.4G part ext4   /userdata
+```
+
+## Where data is kept
+
+The root file system is read-only. Your writes go to a writable layer on top of it, and they survive a reboot and a system update.
+
+| Path | What is stored there |
+| --- | --- |
+| `/userdata` | Writable system layer and your data |
+| `/persist` | Persistent system data |
+| `/audit` | Audit log. Rotates at 1 MiB and keeps 16 files. |
+| Root file system | Read-only EROFS, protected by dm-verity. Changed only by a system update. |
+
+Check the free space and the mounts with `df -h`. The writable layer is the `overlay` mount on `/`, backed by `/dev/mmcblk0p8`. On the measured device, `/userdata` is 6.2G with 5.9G available on a fresh system.
+
+## Boot from another device
+
+The board can start from the SD card in three ways:
+
+| Situation | What the board does | Serial console |
+| --- | --- | --- |
+| The eMMC is empty | The boot ROM starts the SD card in its backup boot mode. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)` |
+| The eMMC has the A/B loader | U-Boot checks the SD card for an installer payload at every boot. If it finds a valid SDFLASH card, it checks and verifies `flasher.itb` and starts the installer. If the installer signature is rejected, U-Boot prints `SDFLASH card not used` and continues from eMMC, so an empty slot or a data card does not affect eMMC boot. | `startup: checking SD for flasher.itb`, `startup: SDFLASH card; starting the flasher` |
+| You force the SD boot | Needed when the loader in the eMMC does not check the SD card. Short the boot points as described in the hardware instructions for your board revision, and release them again before the board returns to normal boot. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)` |
+
+To write the installer card and flash the eMMC, follow the steps in [Install the OS](/docs/core67/getting-started/install-os/).
+
+:::warning
+Starting the board with an accepted SDFLASH card erases the eMMC user area, including your data in `/userdata`; see [Install the OS](/docs/core67/getting-started/install-os/).
+:::
+
+If the eMMC loader stops before checking the SD card, the serial console may stay silent even with the card inserted; contact support for the SD recovery procedure.

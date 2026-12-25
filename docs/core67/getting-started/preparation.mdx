@@ -1,0 +1,54 @@
+---
+title: "Preparation"
+description: "What you need before you set up the Core67-EVK."
+sidebar_position: 3
+---
+
+# Preparation
+
+This page lists what you need before you set up the Core67-EVK. The kit contains the Core67 module mounted on the Core67-EVM evaluation board.
+
+## Required items
+
+| Item | Notes |
+| --- | --- |
+| Core67-EVK | Core67 module on the Core67-EVM evaluation board |
+| 12 V DC power supply | For the DC jack J1. The center contact is positive. The schematic specifies 12 V, 1.5 A. |
+| USB to serial adapter | With 3.3 V signals, for the debug UART J4 |
+| Three jumper wires | For the serial console connection |
+| Ethernet cable | And a network that assigns addresses with DHCP |
+| Computer | With a serial terminal and an SSH client |
+| microSD card | Only needed to install or restore the operating system. 1 GB or larger. See [Choosing a card](#choosing-a-card). |
+
+## Connections and access
+
+The system sets itself up on the first boot, without a serial console and without a restart. The initial account is `debian` with the password `123456`. At the first login the system makes you set a new password. See [First boot](/docs/core67/getting-started/first-boot/).
+
+| Method | When | Notes |
+| --- | --- | --- |
+| Serial console | Recommended. Shows the installer and boot messages. Not needed if you log in over SSH. | USB to serial adapter on the 3-pin header J4. 115200 baud, 8 data bits, no parity, 1 stop bit (8N1), no flow control. For wiring, see [First boot](/docs/core67/getting-started/first-boot/). |
+| SSH | Available from the first login (log in with the initial password and change it when prompted) | `debian` is the user name. The first Ethernet port (J8) gets an address with DHCP; find the address with `ip -br address` on the serial console, as shown in [First boot](/docs/core67/getting-started/first-boot/). The module's second Ethernet port is a switch with five RJ45 sockets (J9, J10) and has the fixed address `192.168.4.100` for a direct cable to your computer. |
+
+## Optional accessories
+
+Prepare these only if you need their functions.
+
+| Accessory | Notes |
+| --- | --- |
+| Display | LVDS panel on the 40-pin FPC connector J5 or J6, or a MIPI DSI panel on JP1. The default software drives a 1024 x 600 panel on J5. See [Display & audio](/docs/core67/core-os/display-and-audio/). |
+| Camera | MIPI CSI-2 camera on a 22-pin FPC connector JP2 to JP5 |
+| Headset | 3.5 mm headset jack J7 |
+| USB device | USB 3.0 Type-A host connector USB1 |
+| Wi-Fi antenna | Connect it to the SMA connector CON1 on the EVM |
+| Cellular modem and SIM | 4G modem in the Mini PCIe socket U51. The socket carries USB 2.0 and SIM signals only; PCI Express cards do not work. The SIM card goes into the Micro SIM socket U52. See [Network](/docs/core67/core-os/network/). |
+| NVMe drive | M.2 Key M socket U50 |
+
+:::note
+The real-time clock on the EVM has no backup battery. After a power loss the board starts with the firmware build time, and once it is online it synchronizes the clock with network time.
+:::
+
+## Choosing a card
+
+You need a microSD card only to install or restore the operating system, following [Install the OS](/docs/core67/getting-started/install-os/). The card goes into the microSD socket U11 on the EVM. The installer image needs a card of at least 1 GB.
+
+Writing the installer image erases the whole card, including files you stored on it before. Back up anything you need first. You do not need to format the card; the writing step replaces everything on it.

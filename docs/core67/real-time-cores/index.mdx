@@ -1,0 +1,19 @@
+---
+title: "Real-time cores"
+description: "Run your own firmware on the two free Cortex-R5F real-time cores of Core67."
+sidebar_position: 33
+---
+
+# Real-time cores
+
+Core67 has three Arm Cortex-R5F real-time cores next to the four Cortex-A53 cores that run Linux. Two of the R5F cores are free for your own firmware. Linux loads the firmware through remoteproc, and your firmware talks to Linux over RPMsg.
+
+This section shows how to build R5F firmware with the TI MCU+ SDK for J722S, load it on a core, read its log, and exchange messages with a Linux program.
+
+:::note
+To follow the steps you need a computer to build the firmware, and access to the board over SSH or the serial console with sudo rights. No JTAG probe is needed.
+:::
+
+&lt;DocCardList />
+
+<DocCardList />

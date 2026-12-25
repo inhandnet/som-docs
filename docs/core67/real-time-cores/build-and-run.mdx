@@ -1,0 +1,82 @@
+---
+title: "Build and run firmware"
+description: "Load, start, stop and log Cortex-R5F firmware on Core67 through remoteproc."
+sidebar_position: 36
+---
+
+# Build and run firmware
+
+Load firmware on a Cortex-R5F core from Linux, start and stop it, read its log, and set it to start at every boot. No JTAG probe is needed. You build the firmware on your computer with the TI MCU+ SDK for J722S, as described in [SDK setup](/docs/core67/real-time-cores/sdk-setup/); this page runs it on the board, over SSH or the serial console.
+
+## Find the core
+
+List the remote processors:
+
+```bash device
+grep . /sys/class/remoteproc/remoteproc*/name
+```
+
+The number after `remoteproc` can differ between boards. Select a core by its name: `79000000.r5f` is the MCU R5F and `78400000.r5f` is the MAIN R5F. `78000000.r5f` is the device manager core; you cannot load firmware on it from Linux.
+
+On a Core67-EVM running V1.0.0, the boot log shows the numbering:
+
+```text output
+[    7.301300] remoteproc remoteproc0: 79000000.r5f is available
+[    7.447439] remoteproc remoteproc2: 78400000.r5f is available
+```
+
+The shipped image has no firmware for the two application cores, so remoteproc reports both cores as available without loading firmware. The complete log, from power-on to the login prompt, is in [Full boot log](/docs/core67/system-configuration/storage-and-boot/#full-boot-log) on Storage & boot.
+
+The examples below use `remoteproc2`; replace it with the number you found.
+
+## Start the firmware
+
+1. Copy the firmware to the board and select it for the core:
+
+```bash device
+sudo cp my-firmware.xer5f /lib/firmware/
+echo my-firmware.xer5f | sudo tee /sys/class/remoteproc/remoteproc2/firmware
+```
+
+2. Start the core:
+
+```bash device
+echo start | sudo tee /sys/class/remoteproc/remoteproc2/state
+```
+
+3. Check that the state is `running`, then read the log of the firmware:
+
+```bash device
+cat /sys/class/remoteproc/remoteproc2/state
+sudo cat /sys/kernel/debug/remoteproc/remoteproc2/trace0
+```
+
+4. To stop the core:
+
+```bash device
+echo stop | sudo tee /sys/class/remoteproc/remoteproc2/state
+```
+
+## Start at every boot
+
+Linux loads the firmware of each core from `/lib/firmware` under a fixed file name. The file name of each core is listed in [Which cores you can use](/docs/core67/real-time-cores/overview/#which-cores-you-can-use).
+
+Save your firmware in `/lib/firmware` under the name of the core, as a file or a symbolic link to it. The image ships without these files, so the cores start `offline` until you add them. At boot, check the file name, the symlink target and that the file is present.
+
+## Using a TI IPC echo example
+
+:::warning
+Before running a J722S IPC echo example, check its memory map and synchronize only with running peers. Repeated synchronization requests to inactive peers can fill a mailbox and stall later restarts.
+:::
+
+Before you run the example, read [Points to keep in mind](/docs/core67/real-time-cores/overview/#points-to-keep-in-mind) on the Overview page. Linux uses MCU_UART0 as `ttyS1` (RS-485 port P7). Disable logging on that UART in the example to avoid concurrent access with Linux.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `can't stop rproc: -16` | Check that the remote firmware acknowledges the stop request. Save its trace and the kernel log before restarting the board. |
+| `Direct firmware load for j722s-mcu-r5f0_0-fw failed` (or `main`) | If you need that core, check the firmware file name and path. A default V1.0.0 boot does not print this line: remoteproc skips a missing optional firmware and the core stays `offline`. You can still trigger the message by powering up a core that has no firmware file. |
+| The core stays `offline` at boot | Check the firmware file name, the symlink target and that the file is available at boot. |
+
+To exchange messages between your firmware and Linux, see [Linux communication (RPMsg)](/docs/core67/real-time-cores/rpmsg/).

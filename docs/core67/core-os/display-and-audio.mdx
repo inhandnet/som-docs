@@ -1,0 +1,81 @@
+---
+title: "Display & audio"
+description: "LVDS display on the Core67-EVM, TLV320AIC3106 sound and optional I2C touch."
+sidebar_position: 11
+---
+
+# Display & audio
+
+The display and audio functions on this page are on the Core67-EVM evaluation board. A custom carrier board uses the Core67 module interfaces differently. The default software drives a 1024 x 600 LVDS panel. The MIPI DSI display, the cameras and the second LVDS output are not enabled in the software.
+
+## Connect a display
+
+Connect an LVDS panel to the 40-pin FPC connector J5. The panel must match the supported 1024 x 600 LVDS timing. The EVM also has a second LVDS connector J6 and a 22-pin FPC connector JP1 for a MIPI DSI panel, but the software enables only the LVDS panel on J5.
+
+A different panel needs a device tree change: edit the panel node in the EVM device tree and rebuild the image, as described in [Customize the SDK](/docs/core67/low-level-development/customize/).
+
+Keep the power disconnected while you connect the FPC cable. Insert the cable straight into the connector and lock it before applying the 12 V supply to J1.
+
+## Check the display
+
+After boot, check that the display driver is loaded:
+
+```bash device
+grep -Hs . /sys/class/drm/*/status
+```
+
+On a Core67-EVM running the released firmware, this prints:
+
+```text output
+/sys/class/drm/card0-LVDS-1/status:connected
+```
+
+This confirms that the display driver is loaded. Whether the panel shows a picture you can only see on the panel itself; the picture appears when the kernel starts.
+
+:::note
+The release tests for this version did not include a connected LVDS panel, a touch panel or audio playback. Check your panel and audio devices on your own setup.
+:::
+
+## Sound
+
+The EVM has a 3.5 mm headset jack J7 wired to the TLV320AIC3106 codec. The codec provides headphone playback and microphone capture. Check that the system sees the sound card:
+
+```bash device
+cat /proc/asound/cards
+```
+
+```text output
+ 0 [Core67EVM      ]: simple-card - Core67-EVM
+                      Core67-EVM
+```
+
+Card 0 is the built-in codec.
+
+`alsa-utils` is not preinstalled, but the ALSA library `libasound2` is. Play and record from your application through the ALSA library, or install the command-line tools yourself:
+
+```bash device
+sudo apt-get install alsa-utils
+```
+
+Then record from the headset microphone and play the file back through the jack:
+
+```bash device
+arecord -d 5 -f cd RECORDING.wav
+aplay RECORDING.wav
+```
+
+## Touch
+
+The display supports an optional I2C touch panel. The kernel registers a connected touch controller as an input device that your application reads like any Linux input device.
+
+If no touch input appears, check that the panel assembly includes the I2C touch option and that the FPC cable is seated at J5.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| No picture on the panel | Power off, reseat the FPC cable at J5, and power on again. Check that the panel matches the supported 1024 x 600 timing. |
+| A DSI panel or camera is not detected | The MIPI DSI display, cameras and the second LVDS output are not enabled in the software. Use the LVDS panel on J5, or change the device tree and rebuild. |
+| No sound card in `/proc/asound/cards` | Check that the carrier board is a Core67-EVM; the codec is on the evaluation board. |
+| `aplay` or `arecord` is not found | Install `alsa-utils` with `sudo apt-get install alsa-utils`. |
+| No touch input | Check that the panel assembly includes the I2C touch option, then power off and reseat the FPC cable at J5. |

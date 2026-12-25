@@ -1,0 +1,39 @@
+---
+title: "Regulatory & safety information"
+description: "Power, handling and electrical safety information for Core67 and Core67-EVM."
+sidebar_position: 49
+---
+
+# Regulatory & safety information
+
+This page lists the power, handling and electrical safety information for the Core67 module and the Core67-EVM evaluation board.
+
+## Power supply
+
+The module takes 3.3 V DC, 4 A on `VCC_3V3_MAIN` (J1 odd pins 1 to 15).
+
+If your carrier board uses the SD card interface, it also connects 5 V DC on `VCC_5V` (J1.17). This input feeds the regulator on the module that makes the supply for the SD card interface.
+
+The Core67-EVM takes 12 V DC through the J1 DC jack. The center contact is positive.
+
+The full supply table and the power-up steps are in [Power & thermal](/docs/core67/hardware-development/power-and-thermal/).
+
+The module is rated for an operating temperature of −25 to 85 °C.
+
+## Signal levels
+
+Most signals on the module connectors are 3.3 V. The RGMII, MDIO and MMC2 (SDIO) signals are 1.8 V. The debug UART on the evaluation board (J4) uses 3.3 V signals.
+
+Follow the wiring and signal level cautions in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Carrier board design rules
+
+The design rules for the carrier board, such as the `VCC_5V` and `VDD_SD_DV` supply pins, the pins that must stay open, the boot mode pins J1.37 and J1.39 and the resistor divider for the USB VBUS sense pins J1.155 and J1.156, are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/#the-core67-module).
+
+## Connecting equipment
+
+Disconnect the power before you connect or move a wire or flat cable, and follow the cautions in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Installer cards
+
+An accepted SDFLASH installer card erases the eMMC user area, without a prompt, whenever the board starts with the card inserted. Remove installer cards before normal power-on and store them safely. See [Install the OS](/docs/core67/getting-started/install-os/).

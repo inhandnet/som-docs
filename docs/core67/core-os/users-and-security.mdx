@@ -1,0 +1,83 @@
+---
+title: "Users & security settings"
+description: "Accounts, password rules and lockout, SSH policy, firewall and audit logging on Core OS for Core67."
+sidebar_position: 13
+---
+
+# Users & security settings
+
+This page describes accounts, passwords and SSH access on Core OS. Core67 ships one account, `debian`, with the initial password `123456`. The rest of the system stays locked down: `root` is locked and the security policy controls passwords, SSH and audit logging.
+
+## Accounts created at first boot
+
+The first boot sets the system up by itself, without a serial console or a restart. The console shows `som-enroll.service` enrolling the first local administrator and the board creating its own SSH host keys, then prints:
+
+```text
+Setup complete. Starting the system. Log in as debian on this console or over SSH.
+```
+
+The initial account is `debian` and the initial password is `123456`. Until you change the password, the initial password gives no shell, runs no command and transfers no file. The steps of the first login are in [First boot](/docs/core67/getting-started/first-boot/#set-the-first-password).
+
+The `root` account stays locked. Each board creates its own SSH host keys. The `debian` user can read logs and use serial ports, GPIO, I2C and SPI devices without sudo, and is not added to the `docker` group; Docker administration needs sudo.
+
+## Password rules and lockout
+
+Every password must have at least 12 characters and characters from at least three of these classes: lowercase letters, uppercase letters, digits and symbols.
+
+A password that does not meet the rules is rejected at first login and when you change it later. After 5 failed login attempts, login is locked for 600 seconds (10 minutes). Wait 10 minutes and try again.
+
+These settings are in the `[account]` section of the security policy (`security.toml`), which is signed as part of the system initramfs. Change them by building a custom image with the SDK, not by editing a file on the board. See [Customize the SDK](/docs/core67/low-level-development/customize/). `sudo somctl security` shows the policy that is active on the board.
+
+## Change your password
+
+Run `passwd` as the user whose password you want to change. Enter the current password once and the new password twice. Nothing is displayed while you type.
+
+```bash device
+passwd
+```
+
+The same rules apply to the new password. If the password is rejected, use more characters or more character classes.
+
+## Add a user
+
+Create the user and set a password that meets the rules above:
+
+```bash device
+sudo adduser --gecos '' --disabled-password USERNAME
+sudo passwd USERNAME
+```
+
+The new user can log in on the serial console and over SSH, but does not have the device access the first user has. Give the new user the access it needs with group membership; the change takes effect at the next login.
+
+## SSH policy
+
+SSH password login is enabled by default and is controlled by the `[ssh]` section of the security policy in `security.toml`, which is signed into the system initramfs. Set up key login first, as described in [Remote access](/docs/core67/core-os/remote-access/#use-ssh-keys), and confirm key login works for every account before you disable password login. Keep the serial console available while you change SSH settings.
+
+## Firewall
+
+Core OS includes `nftables` and `iptables` for your own packet filtering rules. Check the rules that are active on the board with:
+
+```bash device
+sudo nft list ruleset
+```
+
+## Audit log
+
+Access events are written to the journal and to `/audit/som.log`. The log rotates at 1 MiB and keeps 16 files. Arguments of sudo commands are omitted from the log.
+
+`sudo somctl audit` shows audit records. `sudo somctl security` shows the security policy:
+
+```bash device
+sudo somctl audit
+sudo somctl security
+```
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| The new password is rejected | Use at least 12 characters from three classes: lowercase, uppercase, digits and symbols. |
+| Login is locked | 5 failed login attempts lock login for 10 minutes. Wait 10 minutes and try again. |
+| SSH logs in but immediately asks for a password change | This is normal on a board whose password has not been changed yet. Complete the change; over SSH the connection then closes, and you log in again with the new password. |
+| You cannot run Docker commands without sudo | This is intended. The first user is not in the `docker` group. |
+| You are locked out and lost the password | Reinstall the system with the SD card installer. This erases the eMMC. |

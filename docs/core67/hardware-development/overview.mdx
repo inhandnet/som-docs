@@ -1,0 +1,115 @@
+---
+title: "Overview & specifications"
+description: "Core67 module components, evaluation kit contents and links to the hardware guides."
+sidebar_position: 39
+---
+
+# Overview & specifications
+
+Core67 is a system on module based on the TI AM6734. It drives up to three displays over two LVDS channels and MIPI DSI, and adds a five-port Ethernet switch, five CAN FD channels and two real-time cores for your firmware. It suits industrial HMI, multi-display terminals, industrial control and edge computing gateway designs.
+
+![Core67 module, component side](/img/core67/core67-som-a6ab.webp)
+
+## Main components
+
+| Component | Part or value |
+|---|---|
+| SoC | TI AM6734, 4 x Arm Cortex-A53 up to 1.4 GHz, 3 x Arm Cortex-R5F up to 800 MHz |
+| Memory | 1 GB LPDDR4, 32-bit |
+| Storage | 8 GB eMMC 5.1, 8-bit |
+| Ethernet | 5 x 10/100 Mbps from the on-module switch, 1 x RGMII for a Gigabit PHY on the carrier board |
+| Fieldbus | 5 x CAN FD: 4 from the processor, 1 from a controller on the module |
+| Module power input | 3.3 V DC, 4 A |
+| Board-to-board connectors | 2 x Amphenol BergStak, 0.8 mm pitch, 160 pins each, 320 pins in total |
+| Module size | 80 mm x 60 mm |
+
+The AM6734 has real-time cores but no GPU or video codec. Interfaces share pins, so not all listed interfaces are available at once. See the [Core67 pinout document](/docs/core67/resource-download/) for pins, levels and shared functions.
+
+## Evaluation kit
+
+The Core67-EVK kit contains a Core67 module mounted on the Core67-EVM evaluation board. The EVM brings the module interfaces out to standard connectors, so you can evaluate the module without designing a carrier board first:
+
+| Kit item | What it gives you |
+|---|---|
+| Core67 module | The system on module described in this documentation |
+| Core67-EVM evaluation board | 12 V DC input, 1 x Gigabit and 5 x 10/100 Mbps Ethernet, debug UART, 8 x RS-485, 6 x CAN FD, 2 x LVDS and 1 x MIPI DSI display, 4 x MIPI CSI-2 camera, headset jack, USB 3.0 host, microSD socket, M.2 socket for an NVMe drive, Wi-Fi and a Mini PCIe socket for 4G |
+
+![Core67-EVM evaluation board](/img/core67/core67-evm-2821.webp)
+
+The connector locations, pin tables and check commands for the EVM are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Where to go next
+
+- [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/): connector locations, pin tables, levels and check commands.
+- [Power & thermal](/docs/core67/hardware-development/power-and-thermal/): supply requirements and the temperature sensor.
+- [Mechanical](/docs/core67/hardware-development/mechanical/): dimensions, mounting holes and connectors.
+- [Schematics](/docs/core67/hardware-development/schematics/): published schematic files and sheet index.
+- [Hardware revisions](/docs/core67/hardware-development/hardware-revisions/): document versions and how to identify your board and software.
+- [Resource download](/docs/core67/resource-download/): datasheet, pinout documents and firmware files.
+
+## Specifications
+
+| Specification | Value |
+| --- | --- |
+| Processor | TI AM6734, quad-core Arm Cortex-A53 @ 1.4 GHz |
+| Memory | 1 GB LPDDR4 |
+| Storage | 8 GB eMMC 5.1 |
+| Operating system | Debian 13 |
+| Interfaces | 5 x CAN FD, 9 x UART, 1 x PCIe Gen3 x1, 1 x USB 3.1 Gen1, 1 x USB 2.0, 2 x LVDS, 1 x MIPI DSI, 4 x MIPI CSI-2 |
+| Dimensions | 80 mm x 60 mm |
+| Power supply | 3.3 V DC |
+| Operating temperature | -25 to 85°C |
+| Applications | Industrial HMI, multi-display terminals, industrial control, edge computing gateway |
+| Real-time cores | 3 x Arm Cortex-R5F @ 800 MHz, two for user firmware |
+| Connector | 2 x 160-pin Amphenol BergStak board-to-board, 0.8 mm pitch |
+| Ethernet | 5 x 10/100 Mbps, 1 x RGMII |
+| USB | 1 x USB 3.1 Gen1, 1 x USB 2.0 |
+| UART | 9 x UART |
+| Camera | 4 x MIPI CSI-2, up to 4 lanes each, up to 2.5 Gbit/s per lane |
+| LVDS | Dual-link, up to 3840 x 1080 @ 60 Hz |
+| MIPI DSI | 4 lanes, up to 3840 x 1080 @ 60 Hz |
+| PCIe | 1 x Gen3 x1 |
+| SPI | 2 x SPI, two chip selects each |
+| I2C | 3 x I2C |
+| SD and SDIO | 2 x MMC, SD 3.0 and SDIO 3.0 |
+| Memory options | Up to 8 GB LPDDR4 |
+| Storage options | Up to 32 GB eMMC |
+| Carrier board connector | 2 x Amphenol 61082-161402PLF, 5 mm mated height |
+| Pin multiplexing | Interfaces share pins, so not all are available at once |
+
+## Software
+
+| Item | Value |
+| --- | --- |
+| SDK version | V1.0.0 |
+| SDK repository | https://github.com/inhandnet/Core67 |
+| Linux kernel | 6.12.57, TI Linux with PREEMPT&#95;RT |
+| Bootloader | U-Boot 2025.01 |
+| Root file system | Debian 13 (arm64), read-only with a writable layer |
+| System update | Signed A/B updates with RAUC |
+| Container support | Docker |
+| Trusted firmware | TF-A 2.13, OP-TEE 4.7 |
+| System integrity | Signed boot images and dm-verity |
+| Real-time core firmware | Loaded from Linux through remoteproc, messages through RPMsg |
+| Image installation | SD card installer for the eMMC |
+| Build host | Ubuntu 24.04 LTS (x86&#95;64) |
+
+## Evaluation board
+
+| Item | Value |
+| --- | --- |
+| Board | Core67-EVM |
+| Kit | Core67-EVK |
+| Kit contents | Core67 module and Core67-EVM evaluation board |
+| Power input | 12 V DC, DC jack (J1) |
+| Ethernet | 1 x 10/100/1000 Mbps RJ45 (J8), 5 x 10/100 Mbps RJ45 (J9, J10) |
+| Wireless | Wi-Fi module, Mini PCIe socket for 4G with a Micro SIM socket |
+| USB | 1 x USB 3.0 Type-A host (USB1) |
+| Serial ports | 1 x debug UART (J4), 8 x RS-485 (J12) |
+| CAN | 6 x CAN FD, terminal block (J13) |
+| Display | 2 x LVDS, 40-pin FPC (J5, J6), 1 x MIPI DSI, 22-pin FPC (JP1). The default software drives a 1024 x 600 panel on J5 |
+| Camera | 4 x MIPI CSI-2, 22-pin FPC (JP2 to JP5) |
+| Audio | 3.5 mm headset jack (J7), TLV320AIC3106 codec |
+| Storage | microSD card socket, M.2 Key M socket for an NVMe drive |
+| RTC | PCF8563-compatible, no battery |
+| Buttons | Reset (SW1), user button (SW2) |

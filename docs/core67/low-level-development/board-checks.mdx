@@ -1,0 +1,115 @@
+---
+title: "Board checks"
+description: "Quick read-only checks for a Core67 board: versions, slots, memory, storage, network, temperature and services."
+sidebar_position: 56
+---
+
+# Board checks
+
+This page shows how to check a Core67-EVK quickly after you receive it. All commands here only read the system; you can run them over SSH or on the serial console as user `debian`.
+
+## Read-only checks
+
+### Versions
+
+```bash device
+cat /etc/os-release
+cat /etc/som-release
+uname -r
+cat /proc/device-tree/model
+```
+
+`/etc/os-release` shows the Debian version; on a fresh system it reports `Debian GNU/Linux 13 (trixie)`. `/etc/som-release` shows the firmware version in `SOM_VERSION`, the build time in `SOM_BUILD_TIME` and the layout in `SOM_LAYOUT`. `uname -r` shows the kernel release, for example `6.12.57-core67`. The model line names the carrier board:
+
+```text output
+InHand Core67 on Core67-EVM
+```
+
+### Check the update slots
+
+```bash device
+sudo rauc status
+```
+
+```text output
+Booted from: rootfs.0 (A)
+```
+
+On a new installation the board runs slot A and slot B is empty. How to read the slot states, and what `boot status: bad` means there, is in [System updates](/docs/core67/system-configuration/system-updates/#check-the-active-version).
+
+### Memory and storage
+
+```bash device
+free -h
+```
+
+```text output
+               total        used        free      shared  buff/cache   available
+Mem:           884Mi       148Mi       554Mi       1.5Mi       198Mi       736Mi
+Swap:             0B          0B          0B
+```
+
+Check that the eMMC is present and the A/B partitions are complete:
+
+```bash device
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+```
+
+The eMMC is `mmcblk0` with eight partitions, `mmcblk0p1` to `mmcblk0p8`. The root file system of the active slot is mounted read-only through dm-verity as `/run/som/lower`; it always shows 100% used, which is expected. The writable layer is the `overlay` on `/`, backed by `mmcblk0p8`, which is also mounted at `/userdata`. The full partition table is on [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+### Ethernet and network
+
+```bash device
+ip -br address
+```
+
+The command shows the current address of every interface; the values depend on your network. Use the address that it shows for `end0` as BOARD_IP when you connect over SSH; see [Remote access](/docs/core67/core-os/remote-access/). On the default system, `end0` is the gigabit RJ45 port J8 and gets its address over DHCP, and `end1` is the five-port switch on J9 and J10 with the fixed address `192.168.4.100`. `can0` to `can5` and `wlan0` are present but down until configured. To see the connection state of each device:
+
+```bash device
+nmcli device status
+```
+
+### Temperature
+
+The three on-chip zones are `main0-thermal`, `main1-thermal` and `main2-thermal`; the operating range of the module is -25 to 85 °C. The command and how to read the values are in [Power & thermal](/docs/core67/hardware-development/power-and-thermal/#read-the-temperature).
+
+### Failed services
+
+```bash device
+systemctl --failed --no-pager
+```
+
+```text output
+  UNIT LOAD ACTIVE SUB DESCRIPTION
+
+0 loaded units listed.
+```
+
+Zero loaded units means all services are fine. Any unit listed here failed to start; check a single unit with `systemctl status UNIT`.
+
+## Interface checks
+
+The checks below confirm that the drivers found the hardware. After wiring up a peripheral, also run the self-test of that interface. The connectors and their locations are on [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+| Check | Command | What to expect |
+| --- | --- | --- |
+| Serial ports | `ls /dev \| grep -E '^tty[A-Z]'` | `ttyS0` to `ttyS11`; the console is `ttyS2`, the RS-485 ports are `ttyS0`, `ttyS1` and `ttyS3` to `ttyS8`. A cellular modem adds `ttyUSB0` to `ttyUSB5`. |
+| CAN | `ip -details link show type can` | `can0` to `can3` from the on-chip controllers, `can4` and `can5` on SPI; all show `can state STOPPED` until configured |
+| I2C | `i2cdetect -l` | Four OMAP I2C adapters, `i2c-0` to `i2c-2` and `i2c-11`, plus eight multiplexer channels, `i2c-3` to `i2c-10` |
+| GPIO | `gpiodetect` | `gpiochip0` to `gpiochip3` with their line counts |
+| Audio | `cat /proc/asound/cards` | `0 [Core67EVM]: simple-card - Core67-EVM` |
+| Display | `grep -Hs . /sys/class/drm/*/status` | `card0-LVDS-1/status:connected` when the LVDS panel on J5 is plugged in |
+| NVMe drive | `lsblk` | The M.2 drive appears as a separate disk; verify it here before relying on it |
+
+A driver or a running service does not prove that an interface works. Test each interface you need with real hardware on your carrier board.
+
+## What to include in a support request
+
+Send us this information, and we can reproduce your case faster:
+
+1. The output of `/etc/som-release` and `uname -r`, and the model line from `cat /proc/device-tree/model`; it shows, for example, `InHand Core67 on Core67-EVM`.
+2. The serial console boot log from power-on, recorded at 115200 8N1 as described in [Serial console](/docs/core67/low-level-development/serial-console/).
+3. The output of `systemctl --failed --no-pager` and the thermal zone readings from [Power & thermal](/docs/core67/hardware-development/power-and-thermal/).
+4. What you connected to which connector, and what you expected to happen.
+
+Remove passwords and other credentials from the files before you send them.

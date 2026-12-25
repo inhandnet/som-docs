@@ -1,0 +1,67 @@
+---
+title: "FAQ"
+description: "Answers to common Core67 questions about passwords, installation, cores, displays, Docker, updates, RTC and interfaces."
+sidebar_position: 58
+---
+
+# FAQ
+
+Short answers to common questions. Each answer links to the page with the full procedure.
+
+## Is there a default password?
+
+Yes. The initial account is `debian` with the password `123456`. Log in on the serial console or over SSH; the system then asks you to set a new password of at least 12 characters from three of these classes: lowercase, uppercase, digits and symbols. The initial password is public, so complete the first login on a direct connection or a trusted network, or set your own password in `sysconfig.txt` before installation. See [First boot](/docs/core67/getting-started/first-boot/) and [Users & security settings](/docs/core67/core-os/users-and-security/).
+
+## How do I install or restore the system?
+
+Write the `Core67-SDFLASH` installer image to a microSD card and start the board with the card inserted. The board starts the installer when the eMMC is empty (the boot ROM starts the card in its backup boot mode), when the A/B loader in the eMMC checks and verifies the `flasher.itb` on the card, or when you force the SD boot as described in the hardware instructions for your board revision. The installer verifies the board, target and payload, then writes the eMMC.
+
+:::warning
+Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt. Back up your data first, and store installer cards safely.
+:::
+
+See [Install the OS](/docs/core67/getting-started/install-os/).
+
+## Can I run the system from the SD card?
+
+No. Core67 has no image that runs Debian from the SD card; the system always runs from the eMMC with A/B slots. The card holds the SDFLASH installer and your data. The board starts the installer from the card when the eMMC is empty, when the eMMC loader accepts the flasher, or when you force the SD boot; the details are in [Install the OS](/docs/core67/getting-started/install-os/) and [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+## Can I use all module interfaces at the same time?
+
+No. The interfaces share pins on the module, so not all of them are available at once. Check the pin multiplexing table before you design your carrier board. See [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Which processor cores does the Core67 have?
+
+The module runs on the TI AM6734 with four Arm Cortex-A53 application cores at 1.4 GHz. It also has three Arm Cortex-R5F real-time cores at 800 MHz; two of them run your own firmware, loaded through remoteproc with messages over RPMsg. See [Overview & specifications](/docs/core67/hardware-development/overview/) and [Real-time cores](/docs/core67/real-time-cores/).
+
+## Are the DSI display and the cameras supported?
+
+The module has one MIPI DSI port and four MIPI CSI-2 ports, but the default software does not enable the DSI display, the cameras or the second LVDS output. The default LVDS output drives a 1024 x 600 panel. See [Camera & video](/docs/core67/application-development/camera-and-video/) and [Display & audio](/docs/core67/core-os/display-and-audio/).
+
+## Can I run Docker without sudo?
+
+Docker is included and starts on first use, or after boot if containers already exist. The first user is not added to the `docker` group, so Docker commands that talk to the daemon need sudo. You can read logs and use serial port, GPIO, I2C and SPI devices without sudo. See [Containers](/docs/core67/application-deployment/containers/).
+
+## Why does slot B show "boot status: bad"?
+
+This is normal on a new installation. Slot A is the confirmed system, and slot B stays empty until the first update. Check the slots with `sudo rauc status`. See [System updates](/docs/core67/system-configuration/system-updates/).
+
+## Can I install an older firmware version?
+
+The default update policy rejects firmware older than the running version. The SDFLASH installer does not apply this limit, but it erases the eMMC. See [System updates](/docs/core67/system-configuration/system-updates/).
+
+## Which cellular modems are supported?
+
+The system supports the EC200M, EC200S and EC200G USB modems in the Mini PCIe socket of the Core67-EVM. With a supported modem and a SIM card, the connection dials automatically. See [Network](/docs/core67/core-os/network/#cellular) for the SIM setup, the APN and how Ethernet and cellular are prioritized.
+
+## Why does the board print "RTC lost power, using firmware build time until synchronized"?
+
+The RTC on the Core67-EVM has no backup battery and loses the time when power is removed. Once the board is online, chrony synchronizes the clock and the kernel writes it back to the RTC while synchronized. Check synchronization with `chronyc tracking`. See [Watchdog & RTC](/docs/core67/system-configuration/watchdog-and-rtc/).
+
+## Why does the board print "Use random MAC address"?
+
+The module has no valid identity record, so an interface gets its address at each boot. The board still starts normally. Check the module identity record and run `ip link` to identify the address assigned to each interface. See [Network](/docs/core67/core-os/network/).
+
+## Does the board support suspend?
+
+No. Suspend is not supported. See [System settings](/docs/core67/system-configuration/system-settings/).

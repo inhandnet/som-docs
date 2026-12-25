@@ -1,0 +1,144 @@
+---
+title: "Customize the SDK"
+description: "Customize the Core67 SDK: device tree, kernel config, packages, overlay, security policy and version."
+sidebar_position: 53
+---
+
+# Customize the SDK
+
+This page lists the common changes to the Core67 SDK, the file to edit, the build command to run and how to confirm the change. The build rules are strict: device tree, kernel, DDR, TF-A, OP-TEE, U-Boot, loader version, key, provisioning or partition layout changes need a full build with a new `OUT`; changes to the system overlay, services or `security.toml` policy only need the image step.
+
+## Change the device tree
+
+The device trees are in `board-support/ti-linux-kernel-6.12.57+git-ti/arch/arm64/boot/dts/ti/`:
+
+| File | Description |
+| --- | --- |
+| `k3-j722s-core67.dtsi` | SOM hardware shared by both device trees |
+| `k3-j722s-evm.dts` | Complete Core67-EVM device tree |
+| `k3-j722s-core67.dts` | SOM-only device tree used by the SD installer |
+
+1. Edit the file that matches your change. SOM pins belong in `k3-j722s-core67.dtsi`; carrier hardware belongs in `k3-j722s-evm.dts`.
+2. Check the device trees alone first with `bash scripts/build-linux.sh dtb` and `scripts/check-linux.py`; the commands are in [Build from source — Build the kernel](/docs/core67/low-level-development/build-from-source/#build-the-kernel). This check builds only the device trees in a separate directory and cannot be used to assemble an image.
+3. Run a full build with a new `OUT` for installable firmware, as shown in [Build from source](/docs/core67/low-level-development/build-from-source/).
+4. After installing, read the running device tree model on the board:
+
+```bash device
+cat /proc/device-tree/model
+```
+
+## Change the kernel configuration
+
+The build applies the fragments in this order: `defconfig`, `ti_arm64_prune.config`, `ti_rt.config`, `configs/hardware.config`, `configs/runtime.config`. Put permanent configuration changes in `hardware.config` or `runtime.config`.
+
+1. Add your option to `configs/hardware.config` (hardware-related settings) or `configs/runtime.config` (runtime settings).
+2. Run a full build with a new `OUT`.
+3. Confirm in the build output:
+
+```bash
+grep -Fx CONFIG_PREEMPT_RT=y "$OUT/linux/.config"
+cat "$OUT/linux/include/config/kernel.release"
+```
+
+If an option is missing, check the option's dependencies in the generated `linux/.config`.
+
+## Add packages
+
+The Debian 13 base archive is built from the package list `filesystem/debian/packages.list`. Debian packages change over time, so a new archive has a different digest.
+
+1. Edit `filesystem/debian/packages.list`.
+2. Build a new base archive on an isolated host with network access, `mmdebstrap` and AArch64 QEMU binfmt:
+
+```bash
+sudo bash filesystem/debian/build.sh "$HOME/som-inputs/new-base.tar.zst"
+```
+
+3. Review the archive's accounts, permissions, firmware and licenses, then update `filesystem/debian/base.sha256`. Do not change the digest only to pass the check.
+4. Set `BASE` to the new archive and run a full build:
+
+```bash
+export BASE="$HOME/som-inputs/new-base.tar.zst"
+bash scripts/build-ab.sh
+```
+
+The build rejects the archive if its digest does not match `base.sha256`. After installing, check that the package is present on the board:
+
+```bash device
+dpkg -l
+```
+
+## Add your own files or services
+
+Your files and service units belong in the system overlay under `filesystem/`. To list extra services that start at boot, update `filesystem/debian/enabled-units.list`; if the enabled unit list differs from it, the build check reports the difference.
+
+1. Copy your files and service units into the overlay and update `enabled-units.list`.
+2. Rebuild only the images. Keep the existing `OUT` and use a new `BUILD_DIR`:
+
+```bash
+export BUILD_DIR="$HOME/som-images-02"
+bash scripts/build-ab.sh images
+(cd "$BUILD_DIR/package/images" && sha256sum -c SHA256SUMS)
+```
+
+3. After installing, check that your service is active on the board:
+
+```bash device
+systemctl status your-service
+```
+
+## Change the security settings
+
+The security policy is `configs/security.toml`, or a local copy that you pass with `POLICY`. It is signed as part of the system initramfs, so changing it requires new images:
+
+| Section | Controls |
+| --- | --- |
+| `[ota]` | Downgrade policy: `current`, `minimum` or `none` |
+| `[audit]` | Access event logging |
+| `[ssh]` | SSH password login. Test public key and serial login before disabling it. |
+| `[account]` | Password length, character classes and login lockout |
+| `[provision]` | Factory provisioning, not available yet |
+
+1. Edit `configs/security.toml` or a copy of it.
+2. Rebuild the images with your policy copy:
+
+```bash
+export BUILD_DIR="$HOME/som-images-03"
+export POLICY="$HOME/security.toml"
+bash scripts/build-ab.sh images
+```
+
+3. After installing, read the applied policy on the board:
+
+```bash device
+sudo somctl security
+```
+
+Audit events are written to the journal and to `/audit/som.log`. The log rotates at 1 MiB and keeps 16 files; sudo command arguments are omitted. Password rules: minimum length 12, at least 3 character classes, 5 allowed failures before a 600 second lockout (the default values in `security.toml`).
+
+## Set the version
+
+| Item | Variable | Effect |
+| --- | --- | --- |
+| Firmware version | `VER` | Shown in the image file name, in `/etc/som-release` and in `sudo somctl status` |
+| Loader version | `LOADER_VERSION` | Sets the U-Boot suffix, for example `2025.01-core67-1.0.0`. Defaults to `1.0.0`. |
+
+Local test builds can add a `-devN` suffix, for example `VER=V1.0.0-dev1`. Without `KEYS`, the build accepts only plain `VX.Y.Z` and `VX.Y.Z-devN` versions; a custom version suffix needs your own signing keys. Confirm the version after installing:
+
+```bash device
+cat /etc/som-release
+uname -r
+```
+
+The U-Boot version appears in the first lines on the serial console.
+
+## Adapt to your own carrier board
+
+The Core67 module connects through two 160-pin Amphenol BergStak board-to-board connectors with 0.8 mm pitch. On your carrier board:
+
+1. Start from `k3-j722s-core67.dtsi` for the SOM hardware and build your carrier device tree on top of it, as `k3-j722s-evm.dts` does for the EVM.
+2. Keep the boot mode straps: J1.37 (GPIO0_29) and J1.39 (GPIO0_30) also select BOOTMODE14 and BOOTMODE15. Your carrier must preserve their strap levels during reset.
+3. Mind the pin multiplexing: interfaces share pins, so not all module interfaces are available at once.
+4. Run a full build with a new `OUT` and install with the SDFLASH installer.
+5. Confirm the running model and test each interface you use on your carrier. A driver or a running service does not prove that an interface works.
+
+Suspend is not supported. The module dimensions and the connector details are on [Overview & specifications](/docs/core67/hardware-development/overview/).
