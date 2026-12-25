@@ -14,13 +14,13 @@ Yes. The initial account is `debian` with the password `123456`. Log in on the s
 
 ## How do I install or restore the system?
 
-Write the `Core62L-SDFLASH` installer image to a microSD card and start the board with the card inserted. The installer verifies the board, target and payload, then writes the eMMC.
+Write the `Core62L-SDFLASH` installer image to a microSD card and start the board with the card inserted. The installer verifies the board, target and payload, then writes the eMMC. The card is only an installer; the system always runs from the eMMC, and you cannot run the system from the card day to day.
+
+How the board starts the flasher depends on the eMMC: with this product's A/B bootloader in the eMMC, U-Boot checks the card and starts the flasher; with an empty eMMC, the boot ROM starts from the card directly, no jumper needed; other firmware that does not check the SD card, or replaced signing keys, needs a jumper to force a boot from the card. See [Install the OS](/docs/core62l/getting-started/install-os/).
 
 :::warning
 Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt. Back up your data first, and store installer cards safely.
 :::
-
-See [Install the OS](/docs/core62l/getting-started/install-os/).
 
 ## Why do I see "low voltage detected, date/time is not reliable until set"?
 

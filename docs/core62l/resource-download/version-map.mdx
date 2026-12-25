@@ -1,18 +1,20 @@
 ---
 title: "Version map"
-description: "Component versions in the Core62L V1.0.0 release and the commands to check them on the board."
+description: "Component versions in the Core62L V1.0.1 release and the commands to check them on the board."
 sidebar_position: 61
 ---
 
 # Version map
 
-This page lists the component versions in the Core62L SDK V1.0.0 release and shows how to read the running versions on the board.
+This page lists the component versions in the Core62L SDK V1.0.1 release and shows how to read the running versions on the board.
+
+V1.0.1 (2026-12-25) is a small update on top of V1.0.0. It adds exFAT support and fixes an access audit issue. The kernel, U-Boot, TF-A and OP-TEE versions did not change.
 
 ## Versions in this release
 
 | Component | Version |
 | --- | --- |
-| SDK release | V1.0.0 |
+| SDK release | V1.0.1 (Git tag `V1.0.1`) |
 | Linux kernel | 6.18.38, TI Linux RT |
 | Bootloader | U-Boot 2026.01 (`2026.01-core62l-1.0.0`) |
 | Trusted firmware | TF-A 2.14, OP-TEE 4.10 |
@@ -24,7 +26,7 @@ This page lists the component versions in the Core62L SDK V1.0.0 release and sho
 
 On the board, BL1 and BL31 report version 2.14.0 on the serial console; see the boot output below.
 
-The firmware version follows the release file name and `/etc/som-release`. The U-Boot version suffix follows the `LOADER_VERSION` setting and defaults to `1.0.0`. The file names of the release downloads carry the same version, for example `Core62L-BURN-V1.0.0-20261223.img.xz`. You can download the release files from [Software and images](/software/).
+The firmware version follows the release file name and `/etc/som-release`. The U-Boot version suffix follows the `LOADER_VERSION` setting and defaults to `1.0.0`. The file names of the release downloads carry the same version, for example `Core62L-SDFLASH-V1.0.1-20261225.img.xz`. You can download the release files from [Software and images](/software/).
 
 ## Check the versions on the board
 
@@ -36,6 +38,8 @@ uname -srmo
 docker --version
 docker compose version
 ```
+
+The outputs below were recorded on a board running firmware V1.0.0. A board running V1.0.1 reports `SOM_VERSION=V1.0.1`; the V1.0.0 build time shown here belongs to that V1.0.0 board.
 
 The release files show the product, firmware version, build time and Debian version:
 
@@ -80,6 +84,8 @@ The first lines on the serial console show the trusted firmware and U-Boot versi
 NOTICE:  BL1: v2.14.0(release):12.01.00.05
 U-Boot SPL 2026.01-core62l-1.0.0 (Dec 23 2026 - 03:25:49 +0000)
 ```
+
+This example comes from a board running V1.0.0; the bootloader versions are the same on V1.0.1.
 
 The full boot log is on the [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/) page. See [Serial console](/docs/core62l/low-level-development/serial-console/) for the connection settings.
 

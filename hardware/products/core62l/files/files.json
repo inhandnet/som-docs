@@ -97,11 +97,11 @@
   {
    "category": "user_manual",
    "title": "User manual (PDF)",
-   "file": "Core62L_user_manual_V1.0.0-20261223.pdf",
-   "version": "V1.0.0",
-   "date": "2026-12-23",
-   "bytes": 4125575,
-   "sha256": "88dee439d0c4af1df56165a9f6337a3ab2ef05ef3c857a5eb97dd5166e706c65"
+   "file": "Core62L_user_manual_V1.0.1-20261225.pdf",
+   "version": "V1.0.1",
+   "date": "2026-12-25",
+   "bytes": 4169476,
+   "sha256": "cb12f2b503c1c8396fde34a18fd4dea2271945db560d0721afd117613743f94f"
   }
  ]
 }
