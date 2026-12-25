@@ -14,7 +14,9 @@ Writing the image erases the whole microSD card. An SDFLASH card also erases the
 
 ## Download the image
 
-Download `Core62L-SDFLASH-V1.0.0-20261223.img.xz` from the [resource download page](/docs/core62l/resource-download/). The checksums are in the `SHA256SUMS` file on the same page. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core62l/resource-download/version-map/). The download page also lists `Core62L-BURN-V1.0.0-20261223.img.xz`. That file is the plain eMMC image for other flashing methods; you do not need it for the SD card installation.
+Download `Core62L-SDFLASH-V1.0.1-20261225.img.xz` from the [resource download page](/docs/core62l/resource-download/). The checksums are in the `SHA256SUMS` file on the same page. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core62l/resource-download/version-map/). V1.0.1 (2026-12-25) adds exFAT support and fixes an access audit issue.
+
+The download page lists the SDFLASH image and the `SHA256SUMS` file directly. The SD card installation needs only the SDFLASH image. If you need the separate eMMC image `Core62L-BURN-V1.0.1-20261225.img.xz` for other flashing methods, click **Release notes and all assets** on the download page and download it from the Assets of the GitHub V1.0.1 Release. You do not need it for the SD card installation.
 
 The released images are signed with the public development key from the chip maker. Use them for evaluation and development. Before you ship a product, build images with your own signing keys, as described in [Secure boot & signing keys](/docs/core62l/low-level-development/secure-boot/).
 
@@ -24,13 +26,13 @@ The released images are signed with the public development key from the chip mak
 2. Compute the checksum on your computer. On Linux or macOS:
 
 ```bash
-sha256sum Core62L-SDFLASH-V1.0.0-20261223.img.xz
+sha256sum Core62L-SDFLASH-V1.0.1-20261225.img.xz
 ```
 
 On Windows, use PowerShell or the command prompt:
 
 ```bash
-certutil -hashfile Core62L-SDFLASH-V1.0.0-20261223.img.xz SHA256
+certutil -hashfile Core62L-SDFLASH-V1.0.1-20261225.img.xz SHA256
 ```
 
 3. Compare the two values. If they differ, download the image again.
@@ -72,7 +74,7 @@ sudo umount /dev/sdX?*
 3. Write the image:
 
 ```bash
-xz -dc Core62L-SDFLASH-V1.0.0-20261223.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+xz -dc Core62L-SDFLASH-V1.0.1-20261225.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
 sync
 ```
 
@@ -90,25 +92,33 @@ If the file contains a mistake, the whole file is ignored and the default settin
 
 ## Install on the board
 
-Keep the serial console connected, as described in [First boot](/docs/core62l/getting-started/first-boot/). You watch the progress there. These steps apply when the board already runs this A/B system.
+Keep the serial console connected, as described in [First boot](/docs/core62l/getting-started/first-boot/). You watch the progress there. How the board starts the flasher depends on what the eMMC holds:
+
+| eMMC holds | How the flasher starts | Serial output |
+| --- | --- | --- |
+| This product's A/B bootloader | The U-Boot on the eMMC checks the card for `flasher.itb`, verifies the signature, and starts the flasher. No jumper is needed. | `startup: boot medium eMMC (mmc0)`, then `startup: checking SD for flasher.itb`, then `startup: SDFLASH card; starting the flasher` |
+| Nothing (empty eMMC) | The boot ROM starts directly from the card. No jumper is needed. This was verified on our board. | `Trying to boot from MMC2`, then `startup: boot medium SD card (mmc1)`, then `startup: SDFLASH card; starting the flasher` |
+| Other firmware whose loader does not check the SD card, or replaced signing keys | Set the J10 jumper to force a boot from the card; see [Force a boot from the SD card](#force-a-boot-from-the-sd-card). | The same output as with an empty eMMC |
 
 1. Disconnect the 12 V power supply.
 2. Remove any other card from the microSD socket, then insert the SDFLASH card.
-3. Reconnect the power. The board boots from eMMC, finds the flasher on the card, and starts writing. This runs on the serial console:
+3. Reconnect the power. In the normal case, with this product's A/B bootloader in the eMMC, the board boots from eMMC, finds the flasher on the card, and starts writing. This runs on the serial console:
 
 ![SDFLASH installation on the serial console](/img/core62l/sdflash-install-1f9d.webp)
 
 4. Keep the power on until a line with `done:` appears, for example `SDFLASH [92s]: done: V1.0.0 written to the eMMC; remove the SD card to restart`. Writing the 432 MiB image took about 90 seconds on our board, then the board waits for you to remove the card.
 5. Remove the card. The board restarts from the eMMC on its own; the serial console shows `SD card removed; restarting from the eMMC`.
 
+The installation log on this page was recorded while installing V1.0.0. On a V1.0.1 card, the `done:` line names V1.0.1.
+
 Do not power off while `SDFLASH ...` messages are still running.
 
-### If the board has no system or a different system
+### Force a boot from the SD card
 
-An empty eMMC, or a board that runs other firmware, ignores the installer card and does not boot from it. In that case, set the boot mode with a jumper:
+Use this method only when the eMMC runs other firmware whose loader does not check the SD card, or after you have replaced the signing keys. An empty eMMC starts from the installer card on its own and does not need the jumper.
 
 1. Disconnect the 12 V power supply.
-2. On the 2 x 20 header J10, counting from the end with pins 1 and 2, place a jumper on the 15th pair, pins 29 and 30. Leave the other jumpers in place.
+2. On the 2 x 20 header J10, place a jumper on the pair marked B9, the 15th pair (pins 29 and 30). Leave the other jumpers in place.
 3. Insert the SDFLASH card and reconnect the power. The serial console shows `Trying to boot from MMC2`, then `startup: boot medium SD card (mmc1)` and `startup: SDFLASH card; starting the flasher`.
 4. Wait for the `done:` line as described above, then disconnect the power **before** you remove the card and the jumper.
 5. Reconnect the power. The board starts from the eMMC with the new system.
@@ -128,6 +138,8 @@ SOM_BUILD_TIME=2026-12-23T03:25:49Z
 SOM_LAYOUT=ab1
 ```
 
+This output was recorded after installing V1.0.0. A V1.0.1 installation reports `SOM_VERSION=V1.0.1`.
+
 Then check that the board booted from the eMMC with slot A active:
 
 ```bash device
@@ -140,7 +152,7 @@ On a new installation you should see `Booted from: rootfs.0 (A)` with slot A `go
 
 | What you see | What to do |
 | --- | --- |
-| The board boots the old system and never mentions the flasher | If the board already runs this A/B system, check that the card is fully inserted and holds the SDFLASH image. Look for `startup: SDFLASH card; starting the flasher` in the serial output. If the eMMC is empty or runs other firmware, follow [If the board has no system or a different system](#if-the-board-has-no-system-or-a-different-system). |
+| The board boots the old system and never mentions the flasher | If the board already runs this A/B system, check that the card is fully inserted and holds the SDFLASH image. Look for `startup: SDFLASH card; starting the flasher` in the serial output. If the eMMC runs other firmware whose loader does not check the SD card, follow [Force a boot from the SD card](#force-a-boot-from-the-sd-card). |
 | `SDFLASH card not used` in the serial output | The installer signature was rejected and the board continued from eMMC. Write the card again with the downloaded image. |
 | The install stops with a line containing `FAILED:` | Read the text after `FAILED:`; it says what to do next. If the failure happened before the erase started, the eMMC is unchanged and you can try again. If it happened after the erase, the eMMC is already wiped; write the image to another good card and start again. |
 | The install stops before `done:` without a `FAILED:` line | Keep the power on. If the board lost power, start again from [Install on the board](#install-on-the-board). |

@@ -569,7 +569,7 @@ df -h / /userdata /persist /audit
 
 ## Boot from another device
 
-The eMMC is the normal boot medium. U-Boot checks the SD card for an installer payload, so you can restore or reinstall the system with an SDFLASH installer card without changing any jumper.
+The eMMC is the normal boot medium. U-Boot checks the SD card for an installer payload, so you can restore or reinstall the system with an SDFLASH installer card without changing any jumper. If the eMMC is empty, the boot ROM starts the installer from the card directly; no jumper is needed either.
 
 :::warning
 Starting the board with an accepted SDFLASH card erases the eMMC user area without a prompt. Back up your data first, and store installer cards so they cannot be inserted by mistake.
@@ -587,9 +587,9 @@ Keep the power on until the installer reports `done:` and `written to the eMMC`,
 
 An empty slot or a normal data card does not affect eMMC boot. If the installer signature is rejected, U-Boot prints `SDFLASH card not used` and continues from eMMC. While the installer runs, it reports the model as `InHand Core62L (core only)`; the installed system reports `InHand Core62L on Core62L-EVM`.
 
-### Boot a blank board from the card
+### Force a boot from the SD card
 
-Use the jumper method when the eMMC is empty, when its loader does not check the SD card, or when you have replaced the signing keys: firmware signed with the old keys rejects an installer signed with the new ones and prints `SDFLASH card not used`. The jumper position applies to Core62L-EVM V1.0 with the 2×20 boot mode header J10 and default eMMC boot.
+Use the jumper method only when the eMMC runs other firmware whose loader does not check the SD card, or when you have replaced the signing keys: firmware signed with the old keys rejects an installer signed with the new ones and prints `SDFLASH card not used`. An empty eMMC starts from the installer card on its own and does not need the jumper. The jumper position applies to Core62L-EVM V1.0 with the 2×20 boot mode header J10 and default eMMC boot.
 
 1. Disconnect power. Counting from the pins 1 and 2 end of J10, place a jumper on the 15th pair, pins 29–30. This sets BOOTMODE[9] high. Leave the other jumpers in place.
 2. Insert the card and power on. The serial console shows:
@@ -608,6 +608,6 @@ startup: SDFLASH card; starting the flasher
 
 | What you see | What to do |
 | --- | --- |
-| `SDFLASH card not used` on the serial console | The installer signature was rejected, and the board continues from eMMC. Check the loader version and the card contents, then write the card again. If you replaced the signing keys, install with the J10 jumper as described above. |
-| The board starts from the card but the flasher does not run | Check the boot medium line on the serial console. On a blank board or after a key change, set the J10 jumper on pins 29–30 as described above. |
+| `SDFLASH card not used` on the serial console | The installer signature was rejected, and the board continues from eMMC. Check the loader version and the card contents, then write the card again. If you replaced the signing keys, or the eMMC runs other firmware whose loader does not check the SD card, install with the J10 jumper as described above. |
+| The board starts from the card but the flasher does not run | Check the boot medium line on the serial console. After a key change, or when the eMMC runs other firmware whose loader does not check the SD card, set the J10 jumper on pins 29–30 as described above. |
 | Slot B shows `boot status: bad` in `rauc status` | This is normal on a new installation. Slot B is empty until the first update. |
