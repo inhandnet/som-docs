@@ -1,0 +1,64 @@
+---
+title: "Accessories"
+description: "What the Core67-EVK contains, which accessories work with the EVM, and carrier board basics."
+sidebar_position: 57
+---
+
+# Accessories
+
+The Core67-EVK evaluation kit gives you a running Core67 system out of the box. This page lists what is in the kit, which accessories work with the evaluation board, and what you need to build your own carrier board.
+
+## What is in the kit
+
+The Core67-EVK kit contains the Core67 module and the Core67-EVM evaluation board. The EVM carries the connectors of the module: Ethernet, CAN, RS-485, USB, display, camera, audio, storage and wireless sockets, plus the debug UART and the 12 V power input (DC jack J1, center contact positive). A photo of the board with its connectors is on [Overview & specifications](/docs/core67/hardware-development/overview/).
+
+To bring up the kit you also need a 12 V DC supply for J1, a USB to serial adapter with 3.3 V signals for the debug UART, and an Ethernet cable with a DHCP router. See [Preparation](/docs/core67/getting-started/preparation/) and [Install the OS](/docs/core67/getting-started/install-os/).
+
+## Accessories you can use
+
+Each entry says what the checks on the reference board confirmed. "Detected" means the system recognized the hardware; the function itself was not exercised in these checks.
+
+### Display
+
+| Connector | Interface | Checked |
+| --- | --- | --- |
+| J5 | LVDS, 40-pin FPC | Detected. The default software drives a 1024 x 600 LVDS panel here, and the DRM connector `card0-LVDS-1` reports `connected`. |
+| J6 | LVDS, 40-pin FPC | Not enabled by the current software |
+| JP1 | MIPI DSI, 22-pin FPC | Not enabled by the current software |
+
+An optional I2C touch panel is supported.
+
+### Cameras
+
+The board has four MIPI CSI-2 camera connectors, JP2 to JP5 (22-pin FPC, 0.5 mm pitch). The current software does not enable the cameras; test a camera with your own build before you rely on it.
+
+### Wi-Fi and cellular
+
+| Accessory | Connector | Checked |
+| --- | --- | --- |
+| Wi-Fi | On-board RTL8821CS SDIO module, SMA antenna connector CON1 | Detected. The driver loads the firmware and creates `wlan0`; it stays down until you configure it. The Bluetooth part of the module is not enabled. |
+| 4G modem, EC200M / EC200S / EC200G | Mini PCIe socket U51 | Detected. A USB modem registered as `ttyUSB0` to `ttyUSB5`, and the measured system showed a dialed `ppp0` connection. The socket does not support PCI Express cards. |
+| Micro SIM card | Push-push socket U52 | Socket for the cellular modem |
+
+How the cellular connection dials and how to set the APN are described in [Network — Cellular](/docs/core67/core-os/network/#cellular).
+
+### Storage and USB
+
+| Accessory | Connector | Notes |
+| --- | --- | --- |
+| NVMe drive | M.2 Key M socket U50 | PCIe Gen3 x1. Verify the drive with `lsblk` before relying on it. |
+| microSD card | Socket U11 | For the system installer or extra storage |
+| USB storage or hub | USB 3.0 Type-A host USB1 | SD cards and USB sticks can use FAT32, exFAT or ext4 |
+
+### Audio, buttons and RTC
+
+The 3.5 mm headset jack J7 connects to the TLV320AIC3106 codec for headphone and microphone; the system lists the `Core67-EVM` sound card. The board has a reset button (SW1) and a user button (SW2, marked RECOVERY). The real-time clock (PCF8563-compatible) has no backup battery, so the board loses the time when power is removed; keep the board online so it can synchronize after each power loss.
+
+## Build your own carrier board
+
+The Core67 module is a 80 mm x 60 mm SOM with a 3.3 V supply. It connects to the carrier through two 160-pin Amphenol BergStak board-to-board connectors with 0.8 mm pitch; the EVM uses the Amphenol 61082-161402PLF connectors with a 5 mm mated height.
+
+1. Use the pin definition of the module connectors as the base for your design; the specifications are on [Overview & specifications](/docs/core67/hardware-development/overview/).
+2. Keep the boot mode straps on J1.37 and J1.39 and mind the pin multiplexing, as described in [Customize the SDK — Adapt to your own carrier board](/docs/core67/low-level-development/customize/#adapt-to-your-own-carrier-board).
+3. Build and install your own firmware with the SDK, as described in [Customize the SDK](/docs/core67/low-level-development/customize/).
+4. Test each interface you use on your carrier. A driver or a running service does not prove that an interface works.

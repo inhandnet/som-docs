@@ -1,0 +1,144 @@
+---
+title: "GPIO & peripherals"
+description: "Use serial ports, CAN, GPIO, I2C, SPI and PWM from Linux on Core67."
+sidebar_position: 24
+---
+
+# GPIO & peripherals
+
+Applications talk to the outside world through the standard Linux interfaces: serial ports, CAN, GPIO, I2C and SPI. This page gives the device node of each interface and a short example for each one.
+
+## Find device names
+
+Device node names refer to the Core67-EVM carrier. Connector positions are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+| Function | Device node | Connector on Core67-EVM |
+| --- | --- | --- |
+| Debug console | `ttyS2`, 115200 8N1 | J4 |
+| RS-485, eight ports | `ttyS0`, `ttyS1`, `ttyS3` to `ttyS8` | J12 |
+| CAN FD, six ports | `can0` to `can5` | J13 |
+| GPIO | `gpiochip0` to `gpiochip3`; `gpiochip3` is a 6-line I2C GPIO controller | Module connectors J2, J3 |
+| I2C | `i2c-0`, `i2c-1`, `i2c-2`, multiplexer channels `i2c-3` to `i2c-10` | Touch and camera I2C on the LVDS and camera connectors |
+| Audio | ALSA card `Core67EVM` | J7 headset jack |
+| Display | `card0-LVDS-1` | J5 |
+| RTC | `rtc0` (JSM8563T), `rtc1` (SoC) | On board |
+
+## GPIO
+
+Use the `libgpiod` tools. List the GPIO controllers:
+
+```bash device
+gpiodetect
+```
+
+```text output
+gpiochip0 [4201000.gpio] (24 lines)
+gpiochip1 [600000.gpio] (87 lines)
+gpiochip2 [601000.gpio] (73 lines)
+gpiochip3 [1-0048] (6 lines)
+```
+
+Read the user button (SW2, marked RECOVERY) as an example. The button pulls the line low, so the command returns `0` while you press it and `1` when you release it:
+
+```bash device
+gpioget gpiochip1 32
+```
+
+`gpioinfo` and `gpioset` from the same package set and drive lines. The Python binding is installed as `python3-libgpiod`.
+
+## UART and RS-485
+
+The debug console on connector J4 is the system console; its settings and wiring are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+The eight RS-485 ports on J12 are half duplex and not isolated. Pinout, wiring and the fixed termination and bias on the board are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+| RS-485 port on J12 | Linux device | Direction control |
+| --- | --- | --- |
+| P1 | `ttyS3` | Active-low RTS |
+| P2 | `ttyS4` | Active-low RTS |
+| P3 | `ttyS5` | Automatic |
+| P4 | `ttyS6` | Active-low RTS |
+| P5 | `ttyS7` | Active-low RTS |
+| P6 | `ttyS8` | Automatic |
+| P7 | `ttyS1` | Active-low RTS |
+| P8 | `ttyS0` | Active-low RTS |
+
+`ttyS5` and `ttyS8` switch the driver direction automatically. For the other ports, your application drives RTS low to transmit and high to listen. Python users can use the installed `python3-serial` package.
+
+The shortest check uses the two automatic ports. Wire a loopback on J12: connect port P3 line A (pin 7) to port P6 line A (pin 12), and line B (pin 9) to line B (pin 14). Set both ports, send on one and receive on the other:
+
+```bash device
+tx=/dev/$(ls /dev | grep -x ttyS5)
+rx=/dev/$(ls /dev | grep -x ttyS8)
+stty -F "$tx" 115200 raw -echo
+stty -F "$rx" 115200 raw -echo
+cat "$rx"
+```
+
+Send from a second terminal:
+
+```bash device
+echo hello > /dev/$(ls /dev | grep -x ttyS5)
+```
+
+The text appears in the terminal that runs `cat`. This confirms that the loopback and the automatic direction control work.
+
+## CAN
+
+Six CAN FD ports appear as network interfaces. All ports are down until you configure one:
+
+```bash device
+ip -details link show type can
+```
+
+`can0` to `can3` are the on-chip controllers. `can4` and `can5` are SPI controllers (`mcp251xfd`).
+
+Bring up a port and receive frames with the installed `can-utils`. `candump` prints one line per received frame and waits until a device on the bus sends:
+
+```bash device
+sudo ip link set can2 up type can bitrate 500000
+candump can2
+```
+
+The bitrate must match the rest of the bus. Each port on J13 has a fixed 120 Ω termination that cannot be switched off, so put the board at an end of the bus.
+
+| CAN port on J13 | Linux device |
+| --- | --- |
+| P1 | `can2` |
+| P2 | `can3` |
+| P3 | `can5` |
+| P4 | `can0` |
+| P5 | `can1` |
+| P6 | `can4` |
+
+The `python3-can` package is installed for CAN access from Python.
+
+## I2C and SPI
+
+List the I2C buses with `i2cdetect -l`. On the test board, `i2c-0` to `i2c-2` are the I2C controllers, `i2c-3` to `i2c-10` are the eight channels of an I2C multiplexer behind `i2c-2`, and the listing also shows `i2c-11` as an additional `OMAP I2C adapter`. The full listing is in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+The RTC (JSM8563T) sits at address `0x51` on the MCU I2C bus. Probe a bus for devices with `i2cdetect -y <bus>`.
+
+SPI0 carries the on-board SPI NOR flash. User SPI devices appear under `/dev` as `spidevB.C`; the `spi-tools` package helps you inspect and configure them.
+
+## PWM
+
+The backlight brightness signal of the LVDS display on J5 is a PWM output (GPIO1_30, J5 pin 6). The default software drives it for the 1024 x 600 panel on J5. The pin position is in the [LVDS pin table](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `ip link set can2 up` fails with a permission error | Changing network settings needs `sudo`. Run the command with `sudo`. |
+| `candump` prints nothing | Check the A/B wiring and the ground between the boards. Make sure the bitrate matches the sender. |
+| `gpioget` reports that a line is busy | Another process holds the line, for example a `gpioset` run or the driver of an on-board device. Stop that process first. |
+| Nothing arrives on an RS-485 port with active-low RTS | These ports need your application to drive RTS low for transmit. Use `ttyS5` or `ttyS8` to test without direction control. |
+
+## Permissions
+
+The first user can read logs and use serial ports, GPIO, I2C and SPI devices directly, without `sudo`. Changing network settings, such as bringing a CAN interface up, needs `sudo`. The first user is not added to the `docker` group.
+
+## Related pages
+
+- [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/): connector positions and the complete pin tables.
+- [Containers](/docs/core67/application-deployment/containers/): passing these devices into a container.

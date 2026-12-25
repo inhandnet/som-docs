@@ -1,0 +1,123 @@
+---
+title: "System updates"
+description: "Installing signed RAUC A/B updates, checking the active slot, automatic rollback, and downgrade limits."
+sidebar_position: 17
+---
+
+# System updates
+
+Core67 uses signed A/B updates with RAUC. An update bundle is written to the inactive slot while the system keeps running. After a reboot, the new slot becomes active; if it fails to start, the board returns to the previous slot automatically.
+
+:::note
+The release board test for V1.0.0 passed an A/B update and a rollback on a board.
+:::
+
+## Before you start
+
+1. Check the running version:
+
+```bash device
+cat /etc/som-release
+```
+
+The file shows the product, the version in `SOM_VERSION` and the build time in `SOM_BUILD_TIME`. Compare the version with the [version map](/docs/core67/resource-download/version-map/) to identify your release.
+
+2. Get the update bundle for Core67, named `Core67-<version>.raucb`, for example `Core67-V1.0.0.raucb`. Download it together with the matching `SHA256SUMS` file and check the bundle against it.
+3. Copy the bundle to the board. Replace `BOARD_IP` with the address of the board; find it with `ip -br address` on the board:
+
+```bash
+scp Core67-V1.0.0.raucb debian@BOARD_IP:/tmp/
+```
+
+4. Make sure the board has stable power during the update and the following reboot.
+
+The update writes only to the inactive slot, so the running system is not modified while `rauc install` runs. RAUC checks the signature, the product and the version of every bundle with either command below.
+
+## Install an update
+
+```bash device
+sudo rauc install /tmp/Core67-V1.0.0.raucb
+sudo reboot
+```
+
+`rauc install` writes the bundle to the inactive slot and reports its result. The new version starts only after the reboot.
+
+Alternatively, run `sudo somctl update /tmp/Core67-V1.0.0.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
+
+## Check the active version
+
+After the restart, check the slots:
+
+```bash device
+sudo rauc status
+```
+
+On a board before its first update, the output looks like this:
+
+```text output
+=== System Info ===
+Compatible:  Core67
+Variant:
+Booted from: rootfs.0 (A)
+
+=== Bootloader ===
+Activated: rootfs.0 (A)
+
+=== Slot States ===
+o [rootfs.1] (/dev/mmcblk0p5, raw, inactive)
+      bootname: B
+      boot status: bad
+    [boot.1] (/dev/mmcblk0p4, raw, inactive)
+
+x [rootfs.0] (/dev/mmcblk0p3, raw, booted)
+      bootname: A
+      boot status: good
+    [boot.0] (/dev/mmcblk0p2, raw, active)
+
+  [loader.0] (/dev/mmcblk0p1, vfat, inactive)
+```
+
+`Booted from` names the slot the board runs from, and `Activated` under Bootloader names the slot the bootloader selects. Each slot in Slot States carries a `boot status`:
+
+- On a new installation the board runs slot A (`Booted from: rootfs.0 (A)`) and slot B shows `boot status: bad`, because it is empty until the first update.
+- After an update, `Booted from` names the new slot and its `boot status` must be `good`.
+
+The new slot is confirmed only when setup is complete, the mounts work and dm-verity is healthy. After three unconfirmed attempts, the next boot returns to the previous slot.
+
+`sudo somctl status` shows the firmware version and the RAUC status together.
+
+## Rollback
+
+Rollback is automatic. If the new slot cannot be confirmed, the next boot returns to the previous slot after three unconfirmed attempts. No manual command is needed.
+
+The shared loader and the user data are not rolled back. Which data an update keeps is listed in [Where data is kept](/docs/core67/system-configuration/storage-and-boot/#where-data-is-kept).
+
+## What is kept
+
+| Data | After an update |
+| --- | --- |
+| `/userdata`, including your files and the writable system layer | Kept |
+| `/persist` | Kept |
+| `/audit` | Kept |
+| Root file system of the inactive slot | Replaced by the bundle |
+| Shared loader (`loader` partition) | Replaced only when the bundle has a higher `LOADER_VERSION` |
+
+## If the update is rejected
+
+| What you see | What to do |
+| --- | --- |
+| The bundle version is older than the running version | The default policy rejects downgrades. Install an older version with an SDFLASH installer card instead; see [Downgrade](#downgrade). |
+| The bundle is for another product | Use a bundle built for Core67. RAUC compares the product in the bundle with the board. |
+| The bundle signature is not trusted | The bundle was signed with different keys than the ones on the board. Use a bundle signed with the keys the board trusts. |
+
+## Downgrade
+
+The default policy rejects firmware older than the running version. `rauc install` and `somctl update` both apply this limit. SDFLASH does not apply this limit.
+
+:::warning
+To install an older version, write it to the board with an SDFLASH installer card. Starting the board with an accepted installer card erases the eMMC user area. Back up your data first. See [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+:::
+
+The downgrade policy is part of the signed `security.toml` in the image (`[ota]` with `current`, `minimum` or `none`) and is changed with the SDK, not on the device.
+
+The shared loader is replaced only when the bundle has a higher `LOADER_VERSION`. To replace an older loader that has the same version suffix, back up your data and reinstall with SDFLASH.

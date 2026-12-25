@@ -1,0 +1,137 @@
+---
+title: "Secure boot & signing keys"
+description: "How Core67 signs the boot chain, how to create and use your own keys, and what eFuse locking means."
+sidebar_position: 55
+---
+
+# Secure boot & signing keys
+
+Every Core67 boot image is signed, and each stage is checked before the next one starts. This page explains the boot chain, the keys, how to build with your own keys and what locking the device means. The released V1.0.0 images are signed with the public TI `custMpk` development key; use them for evaluation and development only.
+
+## How the boot chain is verified
+
+The boot firmware consists of TF-A 2.13, OP-TEE 4.7 and U-Boot 2025.01. Each stage verifies the signature of the next stage before it starts it. You can watch the checks on the serial console:
+
+```text
+   Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK
+```
+
+| Level | Contents | Verified by | Key |
+| --- | --- | --- | --- |
+| `tiboot3.bin` | Cortex-R5F SPL, TI system firmware, board configuration and certificate, see [Build from source](/docs/core67/low-level-development/build-from-source/#boot-firmware-output) | The boot ROM starts it and checks the certificate in the image | TI `custMpk`, or your boot key |
+| `tispl.bin` | BL31 (TF-A), BL32 (OP-TEE), TI device manager, SPL and its device tree, each with a certificate | The SPL in `tiboot3.bin` | TI `custMpk`, or your boot key |
+| `u-boot.img` | U-Boot, its device tree and FIT hashes | The SPL, before it starts U-Boot | FIT key: `custMpk` by default, `som` with your own keys |
+| Kernel FIT | Linux kernel, initramfs and device tree | U-Boot, before it starts the kernel. The console shows `Verifying Hash Integrity ... sha512,rsa4096:custMpk+ OK` | FIT key: `custMpk` by default, `som` with your own keys |
+| Root file system | Read-only EROFS with dm-verity data | The initramfs verifies the dm-verity hash tree of the active slot at every boot: `som-init: slot A rootfs verified` | dm-verity root hash in the signed FIT |
+| Update bundle (`Core67-*.raucb`) | Signed A/B update | RAUC checks the signature, product and version before it writes the inactive slot | Your RAUC signer certificate and keyring |
+| OP-TEE trusted applications | Optional TAs | OP-TEE | Your OP-TEE TA public key |
+
+The stage-by-stage boot output is on [Storage & boot](/docs/core67/system-configuration/storage-and-boot/). The root file system stays read-only; your writes go to a writable layer on top, also described there.
+
+The measured board reports its security state in the U-Boot header as `SoC: J722S SR1.0 HS-FS`. `HS-FS` means the device is not locked. The released images contain the TI firmware for unlocked (HS-FS) devices; they do not start on a locked device.
+
+## Development keys
+
+Without a `KEYS` setting, the build uses the public TI `custMpk` development key for the boot chain, the FIT images and RAUC. OP-TEE trusted applications use a separate key. The build stores this profile in `${XDG_CACHE_HOME:-$HOME/.cache}/core67/ti-dev`.
+
+:::warning
+The TI development private key is public and cannot prove who built the firmware. Use the default images for evaluation and development. Never use the TI key for production or eFuse programming. Before you ship a product, build with your own keys.
+:::
+
+To create a separate TI development profile explicitly, run:
+
+```bash
+python3 -IB scripts/sdk-security.py init-dev --keys <directory>
+```
+
+It stages the pinned upstream test fixtures and is marked for test use only. TI development credentials cannot enable provisioning.
+
+## Create your own keys
+
+The build reads all keys from one directory that you pass with `KEYS`. Keep it outside the repository, set the directory mode to 0700 and the private key modes to 0600 or 0400, and never upload private keys, factory records or a full output directory.
+
+| Path under `KEYS` | Purpose | Requirements |
+| --- | --- | --- |
+| `boot/custMpk.key`, `boot/custMpk.crt` | Boot chain and SPL | RSA-4096, exponent 65537 |
+| `fit/som.key`, `fit/som.crt` | System and installer FIT | A separate RSA-4096 pair, exponent 65537 |
+| `optee/ta-public.pem` | OP-TEE trusted application public key | RSA-3072 or 4096, exponent 65537 |
+| `ota/signer.key`, `ota/signer.crt`, `ota/keyring.pem` | RAUC signing key, certificate and trusted certificates | The keyring must verify the signer certificate and must not contain the public TI key |
+
+Use different keys for each purpose. You create them with your own certificate tooling. For trying the flow, the SDK can generate independent 30-day test credentials:
+
+```bash
+export KEYS="$HOME/som-keys-test"
+python3 -IB scripts/sdk-security.py init-test --keys "$KEYS"
+```
+
+A `TEST-ONLY` marker file in the directory marks these credentials; they cannot enable provisioning. Check any key directory before you build:
+
+```bash
+python3 -IB scripts/sdk-security.py check --keys "$KEYS"
+```
+
+The check verifies that the private keys are external and correctly protected, that certificates match the keys and are currently valid, that the key types and exponents are correct, that each purpose uses a distinct key, and that the OTA keyring verifies the signer certificate. On success it prints `PASS external boot, FIT, OP-TEE, OTA credentials and OTA keyring`; otherwise it prints a `FAIL` message with the reason.
+
+## Build with your own keys
+
+Set `KEYS` to your key directory, check it, and run a full build with a new `OUT`:
+
+```bash
+export KEYS="$HOME/som-keys"
+export OUT="$HOME/som-build-01"
+export VER=V1.0.0 JOBS=4
+python3 -IB scripts/sdk-security.py check --keys "$KEYS"
+bash scripts/build-ab.sh
+(cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
+```
+
+With `KEYS` set, the build signs the boot chain with your boot key, the FIT images with `fit/som.*`, and the update bundle with your RAUC key. An explicitly supplied `KEYS` directory never falls back to the TI development profile. Without `KEYS`, the build requires a plain `VX.Y.Z` or `VX.Y.Z-devN` version and no factory record; a custom version suffix needs your own `KEYS`. Rebuild only the images after a policy change with `bash scripts/build-ab.sh images`, keeping `OUT`, `BASE`, `VER` and `KEYS`, as described in [Build from source](/docs/core67/low-level-development/build-from-source/).
+
+A board that runs the factory firmware rejects your installer card and your update bundle: the loader on the board was built with the default keys. U-Boot prints `SDFLASH card not used` and continues from eMMC. Install your build with the SDFLASH card on a blank or recovered board, as described in [Install the OS](/docs/core67/getting-started/install-os/).
+
+## Lock the device with eFuses
+
+:::danger
+Locking a device is irreversible and cannot be undone. Validate every step on dedicated sample boards before you go near a production board.
+:::
+
+In SDK V1.0.0, factory provisioning is **not available** for the AM6734 yet. This has these consequences:
+
+- The build refuses to enable provisioning in this release. The `[provision] enabled` setting in `security.toml` stays `false`.
+- In a standard build, the fuse-related U-Boot options (`CONFIG_SOM_PROVISION`, `CONFIG_CMD_FUSE`, `CONFIG_K3_FUSE`) are not enabled; the build exits with an error if provisioning code appears in a standard build.
+- No fuse programming commands ship with this release, and the flow has not been validated on a board.
+- Do not program eFuses with other tools to use these images. The released images do not start on a locked device.
+
+For the flow to work once provisioning is enabled, the build requires all of the following, as enforced by the build script and the `sdk-security.py` check:
+
+1. An external `KEYS` directory with private credentials; TI development credentials cannot provision.
+2. No `TEST-ONLY` marker in the key directory; test profiles cannot enable provisioning.
+3. `[provision] enabled = true` in the policy file passed with `POLICY`.
+4. A factory record file passed with `FACTORY_RECORD`, at most 12 KiB, outside the repository. The build embeds its SHA-256 in the images as `FACTORY_SHA256`.
+
+Contact support before planning production provisioning on locked devices.
+
+## Update keys on systems in the field
+
+- **RAUC:** First ship an update signed by the old key that trusts both certificates. Verify the new signature and the rollback behavior before removing the old certificate from the keyring.
+- **FIT:** Both slots share one loader, so a normal update rejects a different FIT public key.
+- **Boot root:** A locked device always requires the key already fused into the chip.
+
+## Check the state on the board
+
+The U-Boot header on the serial console shows the device type. An unlocked board reports `HS-FS`:
+
+```text
+SoC:   J722S SR1.0 HS-FS
+```
+
+These commands only read the system state:
+
+```bash device
+sudo somctl status
+sudo somctl security
+sudo somctl audit
+sudo rauc status
+```
+
+`sudo somctl security` shows the applied security policy. `sudo somctl audit` shows access events, which are also written to the journal and to `/audit/som.log`. `sudo rauc status` shows the active A/B slot; its output is explained in [System updates](/docs/core67/system-configuration/system-updates/).

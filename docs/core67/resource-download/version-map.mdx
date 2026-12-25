@@ -1,0 +1,76 @@
+---
+title: "Version map"
+description: "Component versions in the Core67 V1.0.0 release and the commands to check them on the board."
+sidebar_position: 61
+---
+
+# Version map
+
+This page lists the component versions in the Core67 SDK V1.0.0 release and shows how to read the running versions on the board.
+
+## Versions in this release
+
+| Component | Version |
+| --- | --- |
+| SDK release | V1.0.0 (Git tag `V1.0.0`) |
+| Linux kernel | 6.12.57, TI Linux with PREEMPT_RT (`6.12.57-core67`) |
+| Bootloader | U-Boot 2025.01 (`2025.01-core67-1.0.0`) |
+| Trusted firmware | TF-A 2.13, OP-TEE 4.7 |
+| Root file system | Debian 13 (trixie), arm64, read-only with a writable layer |
+| Containers | Docker 26.1.5+dfsg1, Docker Compose 2.26.1-4 |
+| Update framework | RAUC |
+| Build toolchain | Arm GNU Toolchain 13.3.Rel1 for AArch64 and for the Cortex-R5F |
+| Build host | Ubuntu 24.04 LTS (x86_64) |
+| TI baseline | TI Processor SDK Linux for J722S 11.02.02.05 |
+
+The firmware version follows the release file name and `/etc/som-release`. Check it on the board with `cat /etc/som-release` or `sudo somctl status`. The U-Boot version suffix follows the `LOADER_VERSION` setting and defaults to `1.0.0`. The release downloads on [Software and images](/software/) carry the same version, for example `Core67-SDFLASH-V1.0.0-20261225.img.xz`.
+
+The boot firmware and the kernel in this release were built at `2026-12-25T07:04:24Z`. The U-Boot banner and the kernel banner on the serial console show the same time.
+
+## Check the versions on the board
+
+Run these commands on the board to read the running versions:
+
+```bash device
+head -n 30 /etc/*-release
+uname -srmo
+docker --version
+docker compose version
+```
+
+`head -n 30 /etc/*-release` prints `SOM_VERSION` from `/etc/som-release` next to the Debian release. On a board running V1.0.0, `uname -srmo` reports a `6.12.57-core67` kernel, and the login banner on the serial console shows the same version with the build time:
+
+```text output
+Linux core67 6.12.57-core67 #1 SMP PREEMPT_RT Fri Dec 25 07:04:24 UTC 2026 aarch64
+```
+
+The container tools report:
+
+```text output
+Docker version 26.1.5+dfsg1, build a72d7cd
+Docker Compose version 2.26.1-4
+```
+
+:::note
+The commands print the versions of the firmware installed on your board. Compare `SOM_VERSION` with the table above to identify your release.
+:::
+
+## Check the bootloader and the active slot
+
+The first lines on the serial console show the trusted firmware and U-Boot versions. On a board running V1.0.0 the key lines are:
+
+```text output
+NOTICE:  BL31: v2.13.0(release):11.02.02.05
+
+U-Boot 2025.01-core67-1.0.0 (Dec 25 2026 - 07:04:24 +0000)
+```
+
+The complete boot log, from power-on to the login prompt, is in [Storage & boot](/docs/core67/system-configuration/storage-and-boot/#full-boot-log). See [Serial console](/docs/core67/low-level-development/serial-console/) for the connection settings.
+
+To see the active A/B slot and its status, run:
+
+```bash device
+sudo rauc status
+```
+
+On a new installation the board runs slot A, and slot B stays empty until the first update. The complete output, including all slots, and the update procedure are in [System updates](/docs/core67/system-configuration/system-updates/).

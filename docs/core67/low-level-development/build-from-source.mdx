@@ -1,0 +1,140 @@
+---
+title: "Build from source"
+description: "Build the Core67 firmware, boot firmware and kernel from source, and write your build to the board."
+sidebar_position: 52
+---
+
+# Build from source
+
+This page shows how to build the full firmware from the Core67 SDK and write your own build to the board. You need the setup from [Get the SDK](/docs/core67/low-level-development/get-the-sdk/), with `RAUC` and `CROSS_COMPILE` set in your terminal.
+
+## Build everything
+
+The SDK signs with the public TI `custMpk` development key by default. Without `KEYS`, the build uses it for the boot chain, the FIT images and RAUC. OP-TEE trusted applications use a separate key. The profile is stored in `${XDG_CACHE_HOME:-$HOME/.cache}/core67/ti-dev`. The TI development key is for evaluation and development only; before you ship a product, switch to your own keys as described in [Secure boot & signing keys](/docs/core67/low-level-development/secure-boot/).
+
+Keep the toolchain settings, and use a new `OUT` for every full build:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export RAUC="$PWD/out/rauc/bin/rauc"
+unset BASE KEYS BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
+export OUT="$HOME/som-build-01"
+export VER=V1.0.0 JOBS=4
+bash scripts/build-ab.sh
+(cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
+```
+
+The build verifies the partition table, U-Boot environment, boot certificates, FIT signatures, dm-verity and RAUC contents. A file named `PENDING-VALIDATION.txt` next to the images means the build has not been tested on a board.
+
+To rebuild only the images after a policy or root file system change, keep `OUT`, `BASE`, `VER` and any `KEYS` setting, and use a new `BUILD_DIR`:
+
+```bash
+export BUILD_DIR="$HOME/som-images-02"
+export POLICY="$PWD/configs/security.toml"
+bash scripts/build-ab.sh images
+(cd "$BUILD_DIR/package/images" && sha256sum -c SHA256SUMS)
+```
+
+## Build the boot firmware
+
+Use this section to check boot firmware changes on their own. The full build above already includes these steps. Set the toolchain prefix and choose a new output directory:
+
+```bash
+export OUT="$PWD/out/steps-1"
+export JOBS=4
+mkdir -p "$OUT"
+bash scripts/prepare-dev-inputs.sh "$OUT/fixtures"
+bash scripts/build-atf.sh
+bash scripts/build-optee.sh
+u="$PWD/board-support/ti-u-boot-2025.01+git"
+bash scripts/build-uboot.sh "$u" "$OUT/uboot" AM6734
+/usr/bin/python3 -I scripts/check-uboot.py "$OUT/uboot" AM6734
+bash scripts/build-boot.sh
+```
+
+This builds a loader without the A/B boot flow, to check the components. The A/B loader for installation uses `scripts/build-ab-uboot.sh` and is packaged by the full firmware build.
+
+:::note
+The first boot stage configures the memory before Linux starts. Its LPDDR4 register table is specific to the 1 GiB module. Changing the Linux memory node alone cannot support another memory size.
+:::
+
+## Build the kernel
+
+Continue in the same terminal:
+
+```bash
+bash scripts/build-linux.sh
+dtb="$OUT/linux/arch/arm64/boot/dts/ti/k3-j722s-evm.dtb"
+/usr/bin/python3 -I scripts/check-linux.py "$dtb" AM6734
+cat "$OUT/linux/include/config/kernel.release"
+grep -Fx CONFIG_PREEMPT_RT=y "$OUT/linux/.config"
+```
+
+The last two commands print the kernel release, for example `6.12.57-core67`, and confirm that real-time preemption is enabled. To build only the device trees in a separate directory, which cannot be used to assemble an image:
+
+```bash
+(
+  set -e
+  export OUT="$PWD/out/dtb-only"
+  bash scripts/build-linux.sh dtb
+  /usr/bin/python3 -I scripts/check-linux.py \
+    "$OUT/linux/arch/arm64/boot/dts/ti/k3-j722s-evm.dtb" AM6734
+)
+```
+
+Verify the components after any build:
+
+```bash
+bash scripts/check-components.sh "$OUT"
+(cd "$OUT" && sha256sum --check --quiet components.sha256)
+```
+
+`--quiet` prints nothing on success. Check that the exit status is 0.
+
+## Build output
+
+### Images from the full build
+
+| File | Purpose |
+| --- | --- |
+| `Core67-SDFLASH-*.img.xz` | SD card installer. Verifies the board, target and payload, then writes the eMMC. |
+| `Core67-BURN-*.img` | Initial eMMC user area image. The same image is embedded in SDFLASH. |
+| `Core67-*.raucb` | Signed update for a system that already uses this A/B layout |
+| `SHA256SUMS` | Checksums for detecting transfer errors |
+
+The images are in `$OUT/build/package/images`.
+
+### Boot firmware output
+
+| File under `$OUT/boot` | Description |
+| --- | --- |
+| `tiboot3.bin` | Cortex-R5F SPL, TI system firmware, board configuration and certificate |
+| `tispl.bin` | BL31, BL32, TI device manager, SPL and its device tree, each with a certificate |
+| `u-boot.img` | U-Boot, its device tree and FIT hashes |
+
+### Kernel output
+
+| File under `$OUT/linux` | Description |
+| --- | --- |
+| `arch/arm64/boot/Image` | Kernel image |
+| `arch/arm64/boot/dts/ti/k3-j722s-{evm,core67}.dtb` | Core67 device trees |
+| `modules.order`, `**/*.ko` | Module list and kernel modules |
+
+## Write your build to the board
+
+To install your build, write the `Core67-SDFLASH-*.img.xz` installer to a microSD card and start the board with it; writing the card erases the whole card and the installer erases the eMMC, and the full steps are in [Install the OS](/docs/core67/getting-started/install-os/). To update a board that already runs this A/B system, install the `Core67-*.raucb` bundle instead, as described in [System updates](/docs/core67/system-configuration/system-updates/).
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Output or compiler directory already exists | Reuse the compiler. Choose a new `OUT` or `BUILD_DIR` for the build. |
+| Wrong compiler target | Check the full `CROSS_COMPILE` path, including the final hyphen. |
+| Cortex-R5F compiler is missing | Install both compilers with `setup-toolchain.sh`, or set `CROSS_COMPILE_R5`. |
+| Development input is missing or rejected | Check network access or compare the cached files with the pinned digests. |
+| Kernel option is missing | Check the fragment and the option's dependencies in the generated `linux/.config`. |
+| Device tree, memory or module mismatch | Run a full build with a new `OUT`. |
+| Base archive is rejected | Compare its digest with `filesystem/debian/base.sha256`. |
+| Enabled unit list differs | Review the service change, then update `filesystem/debian/enabled-units.list`. |
+| SDFLASH card is ignored | Check the loader version and boot medium on the serial console, then see [Install the OS](/docs/core67/getting-started/install-os/). |
+| `can't stop rproc: -16` | Check that the remote firmware acknowledges the stop request. Save its trace and the kernel log before restarting the board. |

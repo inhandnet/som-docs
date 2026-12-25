@@ -1,0 +1,32 @@
+---
+title: "Next steps"
+description: "Pick your next Core67 task: network, containers, SDK builds, hardware design."
+sidebar_position: 7
+---
+
+# Next steps
+
+Your Core67-EVK now boots Debian 13 and you can log in. Pick the task that matches your project next.
+
+## Choose your next task
+
+| I want to… | Start here |
+| --- | --- |
+| Configure Ethernet, Wi-Fi or cellular | [Network](/docs/core67/core-os/network/) — the first Ethernet port uses DHCP by default, the second port (the switch on J9 and J10) has the fixed address 192.168.4.100/24. |
+| Use a display, camera or headset | [Display & audio](/docs/core67/core-os/display-and-audio/) — the default software drives a 1024 x 600 panel on the LVDS connector J5. |
+| Run the application in a container | [Containers](/docs/core67/application-deployment/containers/) — the system ships with Docker. |
+| Use the CAN, RS-485, GPIO and other connectors | [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/) — check connector locations and pinouts before wiring. |
+| Read the full module specification | [Overview & specifications](/docs/core67/hardware-development/overview/) — processor, memory, interfaces and connector details of the Core67 module. |
+| Build firmware from the SDK | [Build from source](/docs/core67/low-level-development/build-from-source/) — build boot firmware, the Linux kernel and the system images. |
+| Run firmware on the real-time cores | [Real-time cores](/docs/core67/real-time-cores/overview/) — the AM6734 has three Cortex-R5F cores, two of them for user firmware. |
+| Design a carrier board for the module | [Hardware development](/docs/core67/hardware-development/) — start with the overview, then the interface and mechanical pages. |
+
+## Check the version you run
+
+Before you plan updates or builds, check what the board runs. `cat /etc/som-release` shows the firmware version and layout. Compare with the [Version map](/docs/core67/resource-download/version-map/) to see which firmware, SDK and image versions belong together.
+
+## Get help
+
+- For common questions, see the [FAQ](/docs/core67/faq/).
+- For which firmware, SDK and image versions belong to a release, see the [Version map](/docs/core67/resource-download/version-map/).
+- When you contact support, include the firmware version, what you did, the expected result and the relevant part of the serial console output. Remove passwords and private network details from anything you share.

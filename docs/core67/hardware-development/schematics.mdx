@@ -1,0 +1,36 @@
+---
+title: "Schematics"
+description: "Core67-EVM schematic V1.0 downloads, sheet index and usage notes."
+sidebar_position: 43
+---
+
+# Schematics
+
+This page lists the published schematic files and shows where to find each circuit in the Core67-EVM schematic.
+
+## Files
+
+| Document | Version | Where to get it |
+|---|---|---|
+| Core67-EVM schematic | V1.0 | [Resource download](/docs/core67/resource-download/) |
+| Core67-EVM component placement map | V1.0 | [Resource download](/docs/core67/resource-download/) |
+
+A schematic of the Core67 module itself is not published. Use the [Core67 pinout document](/docs/core67/resource-download/) for module signals, levels and boot mode pins. For the complete pin multiplexing and electrical limits, the TI AM67x data sheet is the authority.
+
+## Sheet index
+
+Circuits of the Core67-EVM schematic V1.0 cited by the EVM pinout document. The full sheet list is in the schematic itself.
+
+| Sheet | Circuits |
+|---|---|
+| 5, 9, 19 | DC power input J1, debug UART J4, buttons SW1 and SW2 |
+| 12 | LVDS displays J5 and J6, MIPI DSI display JP1 |
+| 15 | MIPI CSI-2 cameras JP2 to JP5 |
+| 21 to 25 | RS-485 J12 and CAN J13 |
+
+## How to use them
+
+1. Check that the schematic revision matches your board revision. The V1.0 documents apply to Core67-EVM board revision V1.0. See [Hardware revisions](/docs/core67/hardware-development/hardware-revisions/).
+2. Find the connector in the [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/) connector map, then trace its circuit on the sheet above.
+3. Use the schematic for circuit design details that the pin tables do not show. For example, the module pinout note on USB VBUS sensing refers to the resistor divider in the USB circuit of the Core67-EVM schematic.
+4. Do not treat a drawn circuit as a tested function. Test each interface on the target carrier.

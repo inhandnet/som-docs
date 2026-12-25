@@ -1,0 +1,63 @@
+---
+title: "Watchdog & RTC"
+description: "The PMIC and SoC watchdog with the 60-second runtime setting, the PCF8563-compatible RTC without backup battery, and NTP synchronization."
+sidebar_position: 18
+---
+
+# Watchdog & RTC
+
+Core67 has a watchdog on the PMIC and the SoC, and two real-time clocks. The real-time clock on the evaluation board has no backup battery and loses time when power is removed. This page explains how they work, how to check them and what the time-related boot messages mean.
+
+## Watchdog
+
+The boot firmware holds the PMIC watchdog so that early startup is not interrupted. On the [serial console](/docs/core67/low-level-development/serial-console/), the first SPL stage prints:
+
+```text
+PMIC watchdog: on hold
+```
+
+After the kernel starts, Linux runs the SoC watchdog with a 60-second runtime setting. If the system hangs before Linux starts the watchdog, the board does not restart by itself and may require a power cycle.
+
+Confirm the watchdog stage from the boot output: the `PMIC watchdog: on hold` line appears in the [full boot log](/docs/core67/system-configuration/storage-and-boot/) on the Storage & boot page. The release board test for V1.0.0 passed the watchdog.
+
+## Real-time clock
+
+The board has two clocks:
+
+| Device | Clock |
+| --- | --- |
+| `rtc0` | JSM8563T, PCF8563-compatible, on the I2C bus at address `0x51` |
+| `rtc1` | SoC real-time clock |
+
+:::warning
+The Core67-EVM has no backup battery for the real-time clock. The clock loses time when power is removed, and the board starts at the firmware build time until it synchronizes over the network. For time-sensitive applications, make sure the board has network access.
+:::
+
+At boot, Linux reads `rtc0`. If the time is invalid after power loss, the system starts at the firmware build time.
+
+Run `timedatectl` to see both clocks; the `RTC time` line is the real-time clock. The full output, with the RTC, time zone and synchronization lines, is shown in [Set the time and time zone](/docs/core67/core-os/using-core-os/#set-the-time-and-time-zone).
+
+Check both clocks directly:
+
+```bash device
+date -u
+sudo hwclock --show --utc --rtc /dev/rtc0
+```
+
+You do not need to set the real-time clock by hand: once the system time is synchronized, the kernel writes it back to `rtc0` while synchronized. Keep the RTC in UTC, as shown by the `RTC in local TZ: no` line in the `timedatectl` output.
+
+## Time synchronization
+
+The board synchronizes its clock over the network with chrony. On a connected board, `timedatectl` shows `System clock synchronized: yes` and `NTP service: active`.
+
+Check the synchronization state in detail:
+
+```bash device
+chronyc tracking
+```
+
+## Boot messages about the clock
+
+| What you see | What it means and what to do |
+| --- | --- |
+| `RTC lost power, using firmware build time until synchronized` | The real-time clock lost power. Wait for network time after power loss. If the clock repeatedly loses time after synchronization and writeback, check the RTC supply. |

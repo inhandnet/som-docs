@@ -1,0 +1,84 @@
+---
+title: "System settings"
+description: "Host name, time zone, network profiles and other on-device settings, plus what needs a new image."
+sidebar_position: 16
+---
+
+# System settings
+
+The Core67 system is a read-only image with a writable layer. You can change the host name, the time zone, network settings and your own password on the running device, and the changes survive a reboot and an update. Only the kernel, the device trees and the security policy are fixed in the image and need a new build.
+
+## Host name
+
+The host name is `core67` after installation. Show the current host name:
+
+```bash device
+hostnamectl
+```
+
+Set a new host name:
+
+```bash device
+sudo hostnamectl set-hostname core67-01
+```
+
+Log in again or run `hostnamectl` to confirm the new name. The setting survives a reboot.
+
+You can also set the host name before installation: edit `sysconfig.txt` on the written installer card. See [Install the OS](/docs/core67/getting-started/install-os/).
+
+## Time zone
+
+The board ships with the `Etc/UTC` time zone. Show the current settings:
+
+```bash device
+timedatectl
+```
+
+```text output
+                Time zone: Etc/UTC (UTC, +0000)
+```
+
+The full `timedatectl` output, including the RTC lines, is shown in [Set the time and time zone](/docs/core67/core-os/using-core-os/#set-the-time-and-time-zone).
+
+Set another time zone:
+
+```bash device
+sudo timedatectl set-timezone Europe/Berlin
+```
+
+Run `timedatectl` again and check the `Time zone` line to confirm. Keep the RTC in UTC; the `RTC in local TZ: no` line shows the recommended setting.
+
+## Network profiles
+
+| Port | Default configuration |
+| --- | --- |
+| First Ethernet port (`end0`) | IPv4 DHCP |
+| Second Ethernet port (`end1`, five-port switch) | Static `192.168.4.100/24`, no default route |
+| Cellular modem | Dials automatically when a supported modem and SIM are present. The APN follows the SIM operator. Ethernet is preferred. |
+
+Check the current state with `nmcli device status`. On the measured board, `end0` and `end1` are connected and the modem interface `ttyUSB5` shows the cellular connection.
+
+`end0` receives its address from the DHCP server on your network, so the address differs from site to site. To see the address each port has, run this on the board or on the serial console:
+
+```bash device
+ip -br address
+```
+
+See [Network](/docs/core67/core-os/network/) for how to change the profiles with `nmcli`, how to stop the automatic cellular dialing, and how to set the APN. Changing network settings may need sudo.
+
+## Other settings
+
+- **Your password**: run `passwd` to change it. The rules are at least 12 characters from three of the classes lowercase, uppercase, digits and symbols. See [Users & security settings](/docs/core67/core-os/users-and-security/).
+- **Audit log**: access events are logged on the device. See [Audit log](/docs/core67/core-os/users-and-security/#audit-log) for where the log is written and how it rotates.
+- **System services**: you can enable and disable services on the device with `systemctl`. Check for failed units with `systemctl --failed`; the measured board reports `0 loaded units listed`.
+- **Devices**: the first user can read logs and use serial ports, GPIO, I2C and SPI devices without sudo. The first user is not added to the `docker` group.
+
+## Settings that need a new image
+
+Files you change on the device are kept on the writable layer and survive a reboot and an update; see [Storage & boot](/docs/core67/system-configuration/storage-and-boot/). The following are fixed in the image and are changed only with the SDK:
+
+- Kernel configuration, in the `hardware.config` and `runtime.config` fragments
+- Device trees
+- The security policy in `security.toml`: SSH password login, the password rules, login lockout, and the update downgrade policy in `[ota]`
+
+Build a new image with the SDK and install it as a signed update. See [System updates](/docs/core67/system-configuration/system-updates/).

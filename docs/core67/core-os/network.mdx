@@ -1,0 +1,104 @@
+---
+title: "Network"
+description: "Ethernet, Wi-Fi, Bluetooth and cellular defaults and configuration on Core67-EVM."
+sidebar_position: 10
+---
+
+# Network
+
+Core67-EVM has one 10/100/1000 Mbps Ethernet port and five 10/100 Mbps ports on a switch, plus Wi-Fi and a Mini PCIe socket for a cellular modem. NetworkManager manages the network interfaces. This page shows the defaults, how to check them and how to change them. The connector positions are shown in the interface diagram in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+
+## Ethernet
+
+Linux names the RGMII port `end0` and the five-port switch `end1`. `end0` is the RJ45 connector J8. `end1` is the switch behind connectors J9 and J10, so all five of those RJ45 ports are the same interface. Check the interface names with `ip link`. Default configuration:
+
+| Interface | Port | Default configuration |
+| --- | --- | --- |
+| `end0` | J8, 10/100/1000 Mbps | IPv4 DHCP |
+| `end1` | J9 and J10, five 10/100 Mbps ports | Static `192.168.4.100/24`, no default route |
+
+Connect `end0` to a router that assigns addresses with DHCP. To give `end0` a static address, replace every address with values for your network:
+
+```bash device
+sudo nmcli connection modify primary ipv4.method manual ipv4.addresses YOUR_ADDRESS/PREFIX ipv4.gateway YOUR_GATEWAY ipv4.dns YOUR_DNS
+sudo nmcli connection up primary
+```
+
+:::note
+Changing the connection on the port your SSH session uses can end the session. Make address changes from the serial console when possible.
+:::
+
+Use the fixed `192.168.4.100` address on the switch ports to reach the board directly from a computer without a router. Give your computer an unused address in the same subnet.
+
+## Wi-Fi
+
+The board has an RTL8821CS Wi-Fi module on SDIO. Linux names the interface `wlan0`.
+
+Connect the Wi-Fi antenna to the SMA connector CON1 on the EVM. Disconnect the power before you connect or move the antenna cable.
+
+To connect to a network:
+
+```bash device
+sudo nmcli radio wifi on
+sudo nmcli --ask device wifi connect "YOUR_WIFI_SSID" ifname wlan0
+```
+
+Enter the Wi-Fi password at the prompt. The characters are hidden.
+
+:::note
+The release tests for this version cover Wi-Fi scanning. Connecting to a network is not part of these tests, so check your own network after setup.
+:::
+
+## Bluetooth
+
+The Bluetooth part of the Wi-Fi module shares UART0 with the debug console on the EVM and is not enabled. Do not plan on Bluetooth in your application.
+
+## Cellular
+
+The Mini PCIe socket U51 accepts a USB cellular modem in Mini PCIe format. It does not support PCI Express cards. The system supports the EC200M, EC200S and EC200G USB modems. The Micro SIM card goes into the push-push socket U52.
+
+To fit the modem and SIM:
+
+1. Disconnect the 12 V power supply.
+2. Insert the modem into the Mini PCIe socket U51 and fix it in place.
+3. Insert a Micro SIM card into the SIM socket U52.
+4. Reconnect the power.
+
+List the detected modems with:
+
+```bash device
+mmcli -L
+```
+
+When a supported modem and a SIM card are present, the connection dials automatically. The APN follows the SIM operator, and Ethernet is preferred over cellular.
+
+:::warning
+Cellular data may cost money. To stop automatic dialing, run:
+
+```bash device
+sudo nmcli connection modify cellular connection.autoconnect no
+```
+:::
+
+To set the APN yourself, run:
+
+```bash device
+sudo nmcli connection modify cellular gsm.auto-config no gsm.apn YOUR_APN
+```
+
+## Check the connection
+
+Run `ip -br address` and `nmcli device status` on the board to list the interfaces and the devices NetworkManager has activated. The full device status output is in [Check your setup](/docs/core67/getting-started/first-boot/#check-your-setup) in First boot.
+
+The `end0` line shows the address the DHCP server assigned, with its IPv6 link-local address; `end1` always shows `192.168.4.100/24`. In the device status, `ttyUSB5` shows the cellular modem as `connected` when the modem has dialed. The `can*` interfaces are unmanaged by NetworkManager; CAN is covered in [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/). A link state alone does not prove Internet access; check your route with `ip route`.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `end0` has no address | Check the cable and that the router provides DHCP. |
+| You cannot reach `192.168.4.100` | Give your computer an unused address in the same subnet, and connect the cable to a port on J9 or J10. |
+| `wlan0` shows `disconnected` | Check that the Wi-Fi antenna is connected at CON1, then run `sudo nmcli radio wifi on` and connect with `sudo nmcli --ask device wifi connect`. |
+| The modem is not detected | Run `mmcli -L`. Check that the modem is one of the supported models, seated in U51, and that the SIM is in U52. Restart the board. |
+| Boot messages show `Use random MAC address` | The board has no valid identity record. Run `ip link` to identify the address assigned to each interface. |
+| The board changes IP addresses | `end0` uses DHCP. Set a static address as shown above, or use the switch ports at `192.168.4.100`. |

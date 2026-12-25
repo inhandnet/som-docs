@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "product": "core67",
+  "routes": [],
+  "assets": [
+    {
+      "source": "hardware/products/core67/files/Core67_datasheet_V1.1-20261225.pdf",
+      "target": "downloads/hardware/core67/Core67_datasheet_V1.1-20261225.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_pinout_V1.0-20261224.pdf",
+      "target": "downloads/hardware/core67/Core67_pinout_V1.0-20261224.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_mechanical_drawing_V1.0-20261225.pdf",
+      "target": "downloads/hardware/core67/Core67_mechanical_drawing_V1.0-20261225.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_2d_dxf_V1.0-20261224.dxf",
+      "target": "downloads/hardware/core67/Core67_2d_dxf_V1.0-20261224.dxf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_schematic_V1.0-20261224.pdf",
+      "target": "downloads/hardware/core67/Core67_evm_schematic_V1.0-20261224.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_pinout_V1.0-20261224.pdf",
+      "target": "downloads/hardware/core67/Core67_evm_pinout_V1.0-20261224.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_mechanical_drawing_V1.0-20261225.pdf",
+      "target": "downloads/hardware/core67/Core67_evm_mechanical_drawing_V1.0-20261225.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_2d_dxf_V1.0-20261224.zip",
+      "target": "downloads/hardware/core67/Core67_evm_2d_dxf_V1.0-20261224.zip"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_3d_model_V1.0-20261225.stp",
+      "target": "downloads/hardware/core67/Core67_evm_3d_model_V1.0-20261225.stp"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_evm_component_placement_V1.0-20261224.pdf",
+      "target": "downloads/hardware/core67/Core67_evm_component_placement_V1.0-20261224.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/Core67_user_manual_V1.0.0-20261225.pdf",
+      "target": "downloads/hardware/core67/Core67_user_manual_V1.0.0-20261225.pdf"
+    },
+    {
+      "source": "hardware/products/core67/files/SHA256SUMS.txt",
+      "target": "downloads/hardware/core67/SHA256SUMS.txt"
+    }
+  ]
+}

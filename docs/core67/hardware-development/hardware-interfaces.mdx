@@ -1,0 +1,342 @@
+---
+title: "Hardware interfaces"
+description: "Core67-EVM and Core67 module connectors, pin tables, signal levels and check commands."
+sidebar_position: 40
+---
+
+# Hardware interfaces
+
+This page shows how to connect and check each interface on the Core67-EVM carrier board and the Core67 module. Find the connector in the map, check the signal level, then wire and run the check command.
+
+![Core67-EVM connector locations](/img/core67/core67-evm-references-57fe.webp)
+
+:::warning[Disconnect power before wiring]
+Disconnect power before you connect or move a wire or flat cable. On the module connectors, most signals are 3.3 V. RGMII1, MDIO (J2) and MMC2 (J1) are 1.8 V. Do not drive a 1.8 V pin with 3.3 V and do not apply 5 V to any signal pin.
+:::
+
+:::note
+The pin tables and commands on this page were checked on a Core67-EVM running a V1.0 firmware image (Linux 6.12.57). The device names come from the boot log of that board. Interfaces that were not part of the V1.0.0 board test are marked below; run the check command to verify them on your board.
+:::
+
+## Connector map
+
+| Ref. | Interface | Connector |
+|---|---|---|
+| J8 | Gigabit Ethernet | RJ45, 10/100/1000 Mbps |
+| J9 | Ethernet, four ports | 4 x RJ45, 10/100 Mbps, to the switch on the module |
+| J10 | Ethernet, one port | RJ45, 10/100 Mbps, to the switch on the module |
+| SW1 | Reset button | Resets the module |
+| SW2 | User button, marked RECOVERY | The default software reports it as a key |
+| JP5 | MIPI CSI-2 camera 3 | 22-pin FPC, 0.5 mm |
+| JP3 | MIPI CSI-2 camera 2 | 22-pin FPC, 0.5 mm |
+| JP4 | MIPI CSI-2 camera 1 | 22-pin FPC, 0.5 mm |
+| JP2 | MIPI CSI-2 camera 0 | 22-pin FPC, 0.5 mm |
+| JP1 | MIPI DSI display | 22-pin FPC, 0.5 mm, vertical |
+| J4 | Debug UART, the system console | 1 x 3 header, 2.54 mm, 3.3 V signals |
+| CON1 | Wi-Fi antenna | SMA |
+| J14 | Modem antenna | SMA position |
+| U11 | microSD card | Card slot |
+| USB1 | USB 3.0 host | USB Type-A |
+| J2, J3 | Core67 module connectors | 2 x 160-pin board-to-board, 0.8 mm |
+| U50 | NVMe drive | M.2 Key M socket |
+| U51 | Cellular modem, USB 2.0 signals only | Mini PCIe socket |
+| U52 | SIM card | Micro SIM, push-push |
+| D14 | Status and power LEDs | Two stacked LEDs, green and red, controlled by software |
+| J13 | CAN, six ports | 2 x 10 terminal block, 3.5 mm |
+| J12 | RS-485, eight ports | 2 x 10 terminal block, 3.5 mm |
+| J7 | Headset, CTIA | 3.5 mm jack |
+| J1 | Power input, 12 V DC | DC jack, centre contact positive |
+
+## The Core67 module
+
+The module connects to the carrier through J1 and J2, two Amphenol BergStak board-to-board connectors with 160 pins each. J1 of the module mates with J2 of the EVM, J2 with J3. The [Core67 pinout document](/docs/core67/resource-download/) lists every pin with its level, alternate functions and boot mode notes.
+
+Design points for a carrier board:
+
+- Module power enters on VCC_3V3_MAIN, J1 odd pins 1 to 15, at 3.3 V. See [Power & thermal](/docs/core67/hardware-development/power-and-thermal/).
+- VCC_5V (J1.17) feeds the on-module regulator for the SD card interface. Connect 5 V only if your carrier board uses the MMC1 interface.
+- VDD_SD_DV (J1.19) is an output for the MMC1 pull-ups. It changes between 3.3 V and 1.8 V. Do not feed power into it and do not supply the card from it.
+- EN_3V3_VIO (J1.23) is a module output that enables the 3.3 V supply of the carrier board.
+- I2C0, I2C1 and MCU_I2C0 have 2.2 kΩ pull-ups to 3.3 V on the module. Take this into account before adding pull-ups on the carrier board.
+- USB, PCIe, LVDS, MIPI, Ethernet and reference clock pins are differential pairs. Do not use them as general-purpose I/O.
+- USB0_VBUS (J1.155) and USB1_VBUS (J1.156) must not receive 5 V VBUS directly. Use a resistor divider, as in the Core67-EVM schematic.
+- NC pins J1.25 to J1.28, J2.156 and J2.158: leave open.
+- Boot mode pins J1.37 and J1.39 are GPIO0_29 and GPIO0_30. The SoC reads them as BOOTMODE14 and BOOTMODE15 at reset. 10 kΩ resistors on the module pull them low. Circuits on the carrier board must not change their level at reset.
+
+## Debug console
+
+J4 is the system console. It is a 1 x 3 header with 3.3 V signals. The console is `ttyS2` at 115200 baud, 8 data bits, no parity, 1 stop bit. Use a 3.3 V USB-UART adapter, not an RS-232 adapter.
+
+| J4 pin | Board mark | Signal | Level |
+|---|---|---|---|
+| 1 | RX | DBG_UART0_RX_3V3 | 3.3 V |
+| 2 | TX | DBG_UART0_TX_3V3 | 3.3 V |
+| 3 | GND | GND | — |
+
+Pin 1 is board receive: connect it to the TX pin of the adapter. Pin 2 is board transmit: connect it to the RX pin of the adapter. The wiring diagram, the terminal steps and a first-login example are in [First boot](/docs/core67/getting-started/first-boot/).
+
+## Ethernet
+
+J8 is a 10/100/1000 Mbps RJ45 port driven by the RGMII interface and a Gigabit PHY on the board. J9 and J10 are five 10/100 Mbps RJ45 ports connected to the Ethernet switch on the module.
+
+On V1.0.0, the boot log brings the gigabit port up as `end0` at 1Gbps through the TI DP83867 PHY, and the switch port as `end1` at 100Mbps in fixed-link mode. Gigabit Ethernet and one 10/100 Mbps switch port passed the V1.0.0 board test; the other switch ports were not tested.
+
+List the interfaces and their addresses on your board:
+
+```bash device
+ip -br address
+```
+
+On the test board, with a cellular modem connected:
+
+```text output
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+end0             UP             192.0.2.162/24 fe80::200:5eff:fe00:5301/64
+end1             UP             192.168.4.100/24
+can0             DOWN
+can1             DOWN
+can2             DOWN
+can3             DOWN
+can4             DOWN
+can5             DOWN
+wlan0            DOWN
+ppp0             UNKNOWN        192.0.2.158 peer 192.0.2.1/32
+```
+
+To connect over SSH, replace BOARD_IP with the address that the command shows for `end0`; see [Remote access](/docs/core67/core-os/remote-access/). The network setup steps are in [Network](/docs/core67/core-os/network/).
+
+## RS-485
+
+J12 is a 2 x 10 terminal block with eight RS-485 ports. Each port has a 120 Ω termination and 750 Ω bias resistors on the board. They cannot be switched off, so put the board at an end of the bus. The ports are not isolated. Odd pins are in the outer row at the board edge, even pins in the inner row.
+
+All eight ports are half duplex. The direction control differs by port:
+
+- `ttyS5` (port 3) and `ttyS8` (port 6) switch the transmit direction automatically.
+- The other six ports (`ttyS0`, `ttyS1`, `ttyS3`, `ttyS4`, `ttyS6`, `ttyS7`) need your application to drive RTS low to transmit and high to listen.
+
+The direction control table in [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/#uart-and-rs-485) lists the control for each port.
+
+| Pin | Signal | Port | Linux device |
+|---|---|---|---|
+| 1 / 3 | P1_RS485_A / P1_RS485_B | Port 1, lines A and B | ttyS3 (UART1) |
+| 2 / 4 | P2_RS485_A / P2_RS485_B | Port 2, lines A and B | ttyS4 (UART2) |
+| 5 / 6 | GND | Ground | — |
+| 7 / 9 | P3_RS485_A / P3_RS485_B | Port 3, lines A and B | ttyS5 (UART3) |
+| 8 / 10 | P4_RS485_A / P4_RS485_B | Port 4, lines A and B | ttyS6 (UART4) |
+| 11 / 13 | P5_RS485_A / P5_RS485_B | Port 5, lines A and B | ttyS7 (UART5) |
+| 12 / 14 | P6_RS485_A / P6_RS485_B | Port 6, lines A and B | ttyS8 (UART6) |
+| 15 / 16 | GND | Ground | — |
+| 17 / 19 | P7_RS485_A / P7_RS485_B | Port 7, lines A and B | ttyS1 (MCU_UART0) |
+| 18 / 20 | P8_RS485_A / P8_RS485_B | Port 8, lines A and B | ttyS0 (WKUP_UART0) |
+
+To connect port 1: wire pin 1 to the A (+) terminal of the device, pin 3 to the B (−) terminal and pin 5 to the device ground. The other ports follow the same A/B/Ground pattern.
+
+![RS-485 wiring: J12 pin 1 P1_RS485_A to device A, pin 3 P1_RS485_B to device B, pin 5 GND to device ground](/img/core67/rs485-wiring-on-j12-1e49.webp)
+
+RS-485 passed the V1.0.0 board test.
+
+List the serial devices on the system:
+
+```bash device
+ls /dev | grep -E '^tty[A-Z]'
+```
+
+The system creates serial devices `ttyS0` to `ttyS11`. `ttyS2` is the debug console, the RS-485 ports use `ttyS0`, `ttyS1` and `ttyS3` to `ttyS8`, and `ttyS9` to `ttyS11` are not wired to a connector. A cellular modem in U51 adds `ttyUSB` devices:
+
+```text output
+ttyS0
+ttyS1
+ttyS10
+ttyS11
+ttyS2
+ttyS3
+ttyS4
+ttyS5
+ttyS6
+ttyS7
+ttyS8
+ttyS9
+ttyUSB0
+ttyUSB1
+ttyUSB2
+ttyUSB3
+ttyUSB4
+ttyUSB5
+```
+
+## CAN
+
+J13 is a 2 x 10 terminal block with six CAN FD ports. Each port has a 120 Ω termination on the board. It cannot be switched off, so put the board at an end of the bus. The ports are not isolated; pins 5 and 6 are ground.
+
+| Pin | Signal | Port | Linux device |
+|---|---|---|---|
+| 1 / 3 | P1_CAN_H / P1_CAN_L | Port 1, CAN high and low | can2 (MCAN0) |
+| 2 / 4 | P2_CAN_H / P2_CAN_L | Port 2, CAN high and low | can3 (MCAN1) |
+| 5 / 6 | GND | Ground | — |
+| 7 / 9 | P3_CAN_H / P3_CAN_L | Port 3, CAN high and low | can5 (module controller) |
+| 8 / 10 | P4_CAN_H / P4_CAN_L | Port 4, CAN high and low | can0 (MCU_MCAN0) |
+| 11 / 13 | P5_CAN_H / P5_CAN_L | Port 5, CAN high and low | can1 (MCU_MCAN1) |
+| 12 / 14 | P6_CAN_H / P6_CAN_L | Port 6, CAN high and low | can4 (EVM controller) |
+| 17 to 20 | NC | Not connected | — |
+
+![CAN wiring: J13 pin 1 to device CAN H, pin 3 to CAN L, pin 5 to GND](/img/core67/can-wiring-on-j13-37e7.webp)
+
+In the V1.0.0 boot log, the four on-chip `m_can` controllers register as `can0` to `can3`, and the two MCP2518FD controllers on SPI register as `can4` and `can5`. CAN and CAN FD passed the V1.0.0 board test. All ports are down until you configure one with `ip link set`.
+
+List the CAN controllers on your board:
+
+```bash device
+ip -details link show type can
+```
+
+```text output
+4: can0: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 20000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 4e08000.can
+5: can1: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 20000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 4e18000.can
+6: can2: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 80000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 20701000.can
+7: can3: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  m_can: tseg1 2..256 tseg2 2..128 sjw 1..128 brp 1..512 brp_inc 1
+	  m_can: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..32 dbrp_inc 1
+	  clock 80000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus platform parentdev 20711000.can
+8: can4: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  mcp251xfd: tseg1 2..256 tseg2 1..128 sjw 1..128 brp 1..256 brp_inc 1
+	  mcp251xfd: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..256 dbrp_inc 1
+	  tdco 0..63
+	  clock 20000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus spi parentdev spi0.0
+9: can5: <NOARP,ECHO> mtu 16 qdisc noop state DOWN mode DEFAULT group default qlen 10
+    link/can  promiscuity 0 allmulti 0 minmtu 16 maxmtu 16
+    can state STOPPED (berr-counter tx 0 rx 0) restart-ms 0
+	  mcp251xfd: tseg1 2..256 tseg2 1..128 sjw 1..128 brp 1..256 brp_inc 1
+	  mcp251xfd: dtseg1 1..32 dtseg2 1..16 dsjw 1..16 dbrp 1..256 dbrp_inc 1
+	  tdco 0..63
+	  clock 20000000 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 parentbus spi parentdev spi2.0
+```
+
+CAN configuration steps are in [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/).
+
+## USB host
+
+USB1 is a USB 3.0 Type-A host connector. It carries the USB 3.1 Gen1 interface of the module. USB 3.0 storage passed the V1.0.0 board test.
+
+## Wi-Fi
+
+The Wi-Fi module on the EVM connects through SDIO and appears as `wlan0`. The antenna connector is CON1, an SMA connector. A Wi-Fi scan passed the V1.0.0 board test; a Wi-Fi connection was not part of it. The network setup steps are in [Network](/docs/core67/core-os/network/).
+
+## Storage
+
+U11 is the microSD card socket. Use it to install the system or to add storage. Starting the board with an accepted installer card erases the eMMC user area without a prompt; the installation steps and the warnings are in [Install the OS](/docs/core67/getting-started/install-os/). The eMMC appears as `mmcblk0`. SD card storage was not part of the V1.0.0 board test.
+
+U50 is an M.2 Key M socket for an NVMe drive on PCIe Gen3 x1. NVMe drives were not part of the V1.0.0 board test; check an installed drive with `lsblk` before you rely on it. The partition layout is in [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+U51 is a Mini PCIe socket for a USB cellular modem. It carries USB 2.0 and SIM signals only; PCI Express lanes are not connected. The SIM card goes into U52, a push-push Micro SIM socket. An LTE modem in this socket passed the V1.0.0 board test.
+
+## Display
+
+J5 is a 40-pin FPC connector for LVDS display 1 with I2C touch, on the bottom side of the board. The default software drives a 1024 x 600 panel on J5. Pin highlights:
+
+| J5 pin | Signal | Level | Description |
+|---|---|---|---|
+| 1 to 3 | VCC5V_LCD | 5 V | Panel supply |
+| 5 | CH1_LVDS_BL_EN | 3.3 V, gpiochip0 / 11 | Backlight enable, active high |
+| 6 | CH1_LVDS_BL_PWM | 3.3 V, PWM | Backlight brightness |
+| 11 | CH1_LVDS_RST_N | 3.3 V, gpiochip1 / 42 | Touch reset, active low |
+| 12 | CH1_LVDS_INT_N | 3.3 V, gpiochip1 / 41 | Touch interrupt, active low |
+| 20 to 33 | CH1_LVDS_A3 to A0, clock | LVDS | Data pairs and clock |
+| 34 / 35 | I2C1_LVDS1_SDA / SCL | 3.3 V | Touch I2C, channel 1 of the I2C multiplexer at 0x70 |
+| 37 to 39 | VCC3V3_LCD | 3.3 V | Panel supply |
+
+:::warning[Check the panel cable before you connect it]
+Pins 1 to 3 of J5 carry 5 V. Check the pin order of your panel cable before you connect it.
+:::
+
+J6 is a 40-pin FPC connector for LVDS display 2. JP1 is a 22-pin FPC connector for a MIPI DSI display; its power enable is gpiochip1 / 37, its reset is gpiochip1 / 40, and its touch I2C is channel 0 of the multiplexer at 0x70.
+
+MIPI DSI and LVDS channel 2 are not enabled by the default software. LVDS display, touch panel and MIPI DSI were not part of the V1.0.0 board test. The full pin tables for J5, J6 and JP1 are in the [EVM pinout document](/docs/core67/resource-download/).
+
+Check the display status:
+
+```bash device
+grep -Hs . /sys/class/drm/*/status
+```
+
+With the LVDS panel on J5 connected, the test board reports:
+
+```text output
+/sys/class/drm/card0-LVDS-1/status:connected
+```
+
+Display configuration steps are in [Display & audio](/docs/core67/core-os/display-and-audio/).
+
+## Cameras
+
+JP2 to JP5 are 22-pin FPC connectors, 0.5 mm pitch, for MIPI CSI-2 cameras 0 to 3. On JP2 and JP4, the camera power-down signals are gpiochip1 / 33 and gpiochip1 / 34; on JP3 and JP5 they are gpiochip1 / 35 and gpiochip1 / 36. The MCLK pins are test points only; no clock is supplied. The camera I2C buses are channels of the I2C multiplexer at 0x70: JP2 uses channel 3, JP4 channel 4, JP3 channel 5 and JP5 channel 6.
+
+The cameras are not enabled by the default software and were not part of the V1.0.0 board test. Camera setup is in [Camera & video](/docs/core67/application-development/camera-and-video/).
+
+## Audio
+
+J7 is a 3.5 mm headset jack with CTIA ordering (L, R, GND, MIC). It runs through a TLV320AIC3106 codec. Audio was not part of the V1.0.0 board test.
+
+Check the sound card:
+
+```bash device
+cat /proc/asound/cards
+```
+
+```text output
+ 0 [Core67EVM      ]: simple-card - Core67-EVM
+                      Core67-EVM
+```
+
+## I2C buses
+
+```bash device
+i2cdetect -l
+```
+
+The system creates I2C buses `i2c-0`, `i2c-1`, `i2c-2` and `i2c-11`, plus eight multiplexed buses `i2c-3` to `i2c-10` behind a PCA9548 switch at address 0x70 on `i2c-2`. The touch and camera connectors hang off these channels. On the test board:
+
+```text output
+i2c-0	i2c       	OMAP I2C adapter                	I2C adapter
+i2c-1	i2c       	OMAP I2C adapter                	I2C adapter
+i2c-2	i2c       	OMAP I2C adapter                	I2C adapter
+i2c-3	i2c       	i2c-2-mux (chan_id 0)           	I2C adapter
+i2c-4	i2c       	i2c-2-mux (chan_id 1)           	I2C adapter
+i2c-5	i2c       	i2c-2-mux (chan_id 2)           	I2C adapter
+i2c-6	i2c       	i2c-2-mux (chan_id 3)           	I2C adapter
+i2c-7	i2c       	i2c-2-mux (chan_id 4)           	I2C adapter
+i2c-8	i2c       	i2c-2-mux (chan_id 5)           	I2C adapter
+i2c-9	i2c       	i2c-2-mux (chan_id 6)           	I2C adapter
+i2c-10	i2c       	i2c-2-mux (chan_id 7)           	I2C adapter
+i2c-11	i2c       	OMAP I2C adapter                	I2C adapter
+```
+
+Confirm the bus numbers on your system instead of assuming them.
+
+## GPIO
+
+List the GPIO controllers and their line counts:
+
+```bash device
+gpiodetect
+```
+
+For controlling GPIO lines from software, see [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/).

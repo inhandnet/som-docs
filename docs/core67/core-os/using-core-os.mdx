@@ -1,0 +1,211 @@
+---
+title: "Using Core OS"
+description: "Check versions, use writable storage, install packages, run admin commands, manage services, set time, and restart Core OS on Core67."
+sidebar_position: 9
+---
+
+# Using Core OS
+
+Core OS is Debian 13 (arm64) with the Linux 6.12.57 kernel and real-time preemption. The root file system is read-only and protected by dm-verity; your data lives in a writable layer and on separate partitions. The system has no graphical desktop, so you use the serial console or SSH.
+
+## Identify the software
+
+Before you debug a problem or ask for support, record the versions:
+
+```bash device
+cat /etc/som-release
+grep PRETTY_NAME /etc/os-release
+cat /proc/device-tree/model
+```
+
+`SOM_VERSION` in `/etc/som-release` is the firmware version. Release V1.0.0 reports `V1.0.0`, and `SOM_BUILD_TIME` shows the build time of the installed image, `2026-12-25T07:04:24Z` for this release. `SOM_LAYOUT` shows the A/B update layout of the installed system. `PRETTY_NAME` shows the Debian release, `Debian GNU/Linux 13 (trixie)`. On a Core67-EVK, the model file prints `InHand Core67 on Core67-EVM`.
+
+The login banner on the serial console shows the kernel release, for example `Linux core67 6.12.57-core67`.
+
+`sudo somctl status` shows the firmware version and the RAUC A/B slot status together.
+
+Check memory and storage with `free -h` and `df -h`.
+
+## Work with files and storage
+
+Keep your own files under `/userdata`. The eMMC is laid out like this:
+
+| Path | What it is | Kept after an update |
+| --- | --- | --- |
+| `/` | Read-only system with a writable layer on `/userdata` | Changes in the writable layer stay |
+| `/userdata` | User data and the writable system layer, ext4 | Yes |
+| `/persist` | Persistent system data, ext4 | Yes |
+| `/audit` | Audit log partition, ext4 | Yes |
+| `/tmp` | Memory-backed tmpfs | No, cleared on restart |
+
+The writable layer that collects changes to system files shares `/userdata`, so your files and installed files use the same space. Check free space with `df -h /userdata`.
+
+List the storage with:
+
+```bash device
+lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT
+```
+
+```text output
+NAME           SIZE TYPE FSTYPE MOUNTPOINT
+sda          114.6G disk
+`-sda1       114.6G part exfat
+mtdblock0        4M disk
+mmcblk0        7.3G disk
+|-mmcblk0p1     15M part vfat
+|-mmcblk0p2     32M part
+|-mmcblk0p3    384M part erofs
+| `-rootfs   272.5M dm          /run/som/lower
+|-mmcblk0p4     32M part
+|-mmcblk0p5    384M part
+|-mmcblk0p6     32M part ext4   /audit
+|-mmcblk0p7     32M part ext4   /persist
+`-mmcblk0p8    6.4G part ext4   /userdata
+mmcblk0boot0     4M disk
+mmcblk0boot1     4M disk
+```
+
+`sda` in this example is a connected USB stick. On the eMMC, `mmcblk0p1` holds the bootloader, `p2`–`p5` are the A and B boot and root file system slots, and `p6`–`p8` are the shared partitions. The full partition layout is in [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+System updates use RAUC A/B slots. An update writes the inactive slot; `/userdata`, `/persist` and `/audit` are not rolled back. See [System updates](/docs/core67/system-configuration/system-updates/).
+
+New directories under `/userdata` belong to `root`, so create one and give it to your user before you put files there:
+
+```bash device
+sudo install -d -o debian -g debian /userdata/YOUR_DIR
+```
+
+## Install Debian packages
+
+Install a package with `apt`. Refresh the package index, then install:
+
+```bash device
+sudo apt-get update
+sudo apt-get install PACKAGE_NAME
+```
+
+Installed files go into the writable layer on `/userdata`, together with your own files. They stay installed across a system update, because the update does not roll back `/userdata`. Check the remaining space with `df -h /userdata`.
+
+For a product, bake the packages you need into a custom image with the SDK instead of installing them on each board. See [Customize the SDK](/docs/core67/low-level-development/customize/).
+
+## Run administrative commands
+
+The first user is `debian`. Prefix a command with `sudo` when it needs administrator rights:
+
+```bash device
+sudo somctl status
+```
+
+Enter your password when prompted. The characters are not displayed.
+
+The `debian` user can read logs and use serial ports, GPIO, I2C and SPI devices without sudo. The user is not in the `docker` group; Docker administration needs sudo. Account and password settings are covered in [Users & security settings](/docs/core67/core-os/users-and-security/).
+
+`somctl` is the board tool for status, security and updates:
+
+| Command | What it does |
+| --- | --- |
+| `sudo somctl status` | Shows the firmware version and the RAUC A/B slot status |
+| `sudo somctl security` | Shows the security policy |
+| `sudo somctl audit` | Shows audit records |
+| `sudo somctl update FILE` | Installs a `.raucb` update bundle and logs the result to the audit log |
+
+## Manage services and logs
+
+The board runs systemd. List failed services:
+
+```bash device
+systemctl --failed --no-pager
+```
+
+On a healthy board this prints:
+
+```text output
+0 loaded units listed.
+```
+
+Inspect one service and read its log for the current boot:
+
+```bash device
+systemctl status SERVICE_NAME --no-pager
+sudo journalctl -u SERVICE_NAME -b -n 100 --no-pager
+```
+
+Press Ctrl+C to stop `journalctl -f` if you follow new messages.
+
+Access events are written to the journal and to `/audit/som.log`; see [Audit log](/docs/core67/core-os/users-and-security/#audit-log).
+
+Docker and Docker Compose are installed. Docker starts on first use, or after boot if containers already exist:
+
+```bash device
+docker --version
+docker compose version
+```
+
+```text output
+Docker version 26.1.5+dfsg1, build a72d7cd
+Docker Compose version 2.26.1-4
+```
+
+Container deployment is covered in [Containers](/docs/core67/application-deployment/containers/).
+
+## Set the time and time zone
+
+The board keeps time with a PCF8563-compatible real-time clock (`rtc0`) and synchronizes over the network with chrony. Check the clock:
+
+```bash device
+timedatectl
+chronyc tracking
+```
+
+On a board with the time synchronized, `timedatectl` prints:
+
+```text output
+               Local time: Thu 2026-12-24 09:37:37 UTC
+           Universal time: Thu 2026-12-24 09:37:37 UTC
+                 RTC time: Thu 2026-12-24 09:37:37
+                Time zone: Etc/UTC (UTC, +0000)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+```
+
+:::warning
+The evaluation board has no RTC backup battery, so the clock loses time when power is removed. After a power loss the system starts at the firmware build time and waits for network time. Once synchronized, chrony writes the clock back to `rtc0` while synchronized. For time-sensitive applications, make sure the board has network access.
+:::
+
+A fresh board starts in UTC. To set another time zone, replace `Region/City` with a value from the list:
+
+```bash device
+timedatectl list-timezones
+sudo timedatectl set-timezone Region/City
+```
+
+If boot messages show `RTC lost power, using firmware build time until synchronized`, wait for network time after a power loss. If the clock repeatedly loses time after synchronization and writeback, check the RTC supply on the carrier board.
+
+## Restart and power off
+
+Save open work first. From a terminal:
+
+```bash device
+sudo reboot
+```
+
+To power the board off:
+
+```bash device
+sudo systemctl poweroff
+```
+
+Wait for shutdown to finish before you disconnect the 12 V supply on the evaluation board.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| A command is not found | Check the spelling. Confirm the command exists on your image version. |
+| `/userdata` is full | Use `df -h` and `du` to find large files. The writable system layer and installed packages share this partition. |
+| A changed system file hides the updated version of the same file after an update | Move your change out of the system paths, then remove the file from the writable layer. |
+| `RTC lost power, using firmware build time until synchronized` at every boot | Check the RTC supply on the carrier board. |
+| A service does not start | Run `systemctl status SERVICE_NAME --no-pager` and `sudo journalctl -u SERVICE_NAME -b --no-pager`, then fix the first error. |
+| The board does not come back after power off | Remove power, wait a few seconds, and reapply the 12 V supply. |
+| The board hangs before the login prompt | The SoC watchdog starts with a 60-second runtime setting; a hang before that point may require a power cycle. |

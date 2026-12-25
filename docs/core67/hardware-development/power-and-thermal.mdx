@@ -1,0 +1,66 @@
+---
+title: "Power & thermal"
+description: "Core67 and Core67-EVM supply requirements, power-up notes and temperature reading."
+sidebar_position: 41
+---
+
+# Power & thermal
+
+This page gives the supply requirements of the Core67 module and the Core67-EVM carrier board, and shows how to read the board temperature.
+
+## Power supply
+
+### Core67 module
+
+| Item | Value |
+|---|---|
+| Main supply | 3.3 V DC, 4 A |
+| Input pins | VCC_3V3_MAIN, J1 odd pins 1 to 15 |
+| 5 V input | VCC_5V (J1.17), only if the carrier board uses the MMC1 SD card interface |
+| SD card I/O supply output | VDD_SD_DV (J1.19), changes between 3.3 V and 1.8 V |
+| Signal levels | 3.3 V for most signals; 1.8 V for RGMII, MDIO and SDIO |
+
+The module power enters through the board-to-board connectors. A carrier board must supply a regulated 3.3 V to VCC_3V3_MAIN and must not apply 5 V to any signal pin. VDD_SD_DV is an output for the MMC1 pull-ups: do not feed power into it and do not supply the card from it. See [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/) for the full design points.
+
+### Core67-EVM evaluation board
+
+| Item | Value |
+|---|---|
+| Input voltage | 12 V DC |
+| Input connector | DC jack J1, centre contact positive |
+| Current per the schematic | 12 V, 1.5 A |
+
+J1 pins 1 and 2 are ground, pin 3 is VIN+ at 12 V. Use a 12 V DC supply.
+
+## Power-up notes
+
+1. Remove any installer card before you turn on the power. Starting the board with an accepted installer card erases the eMMC user area without a prompt; see [Install the OS](/docs/core67/getting-started/install-os/).
+2. Connect the 12 V supply to J1. Boot messages appear on the debug console on J4.
+3. SW1 resets the module. SW2 is a user button marked RECOVERY; the default software reports it as a key.
+
+The EVM has a PCF8563-compatible RTC with no battery on the board. The system clock is synchronized over NTP; see [Watchdog & RTC](/docs/core67/system-configuration/watchdog-and-rtc/) for the RTC details and the time settings.
+
+## Read the temperature
+
+The kernel exposes three thermal zones in `/sys/class/thermal`. Read the zone types and their temperatures:
+
+```bash device
+grep -Hs . /sys/class/thermal/thermal_zone*/type /sys/class/thermal/thermal_zone*/temp
+```
+
+On the test board:
+
+```text output
+/sys/class/thermal/thermal_zone0/type:main0-thermal
+/sys/class/thermal/thermal_zone1/type:main1-thermal
+/sys/class/thermal/thermal_zone2/type:main2-thermal
+/sys/class/thermal/thermal_zone0/temp:54781
+/sys/class/thermal/thermal_zone1/temp:55650
+/sys/class/thermal/thermal_zone2/temp:56517
+```
+
+The `temp` values are in millidegrees Celsius. The zones are on-chip sensor readings, not the ambient temperature.
+
+:::note
+Power consumption figures and a thermal design guide are not published. Size the carrier supply from the module rating of 3.3 V / 4 A plus your carrier circuits.
+:::

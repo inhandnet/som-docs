@@ -1,0 +1,45 @@
+---
+title: "Works with Core67"
+description: "Verified and unverified software and peripherals for Core67."
+sidebar_position: 22
+---
+
+# Works with Core67
+
+This page lists software, modules and peripherals that have been checked on Core67 hardware. Everything in the first table was observed on a Core67-EVM running the default software, and the release board test covers the same release. Items that have not been checked are listed separately at the end.
+
+## Verified on Core67-EVM
+
+| Item | What was verified |
+| --- | --- |
+| Gigabit Ethernet (J8) | The port comes up as `end0` and receives an address by DHCP. |
+| Ethernet switch ports (J9, J10) | The switch comes up as `end1` with the fixed address `192.168.4.100/24`; one switch port is exercised in the release board test. |
+| USB cellular modem | A modem dials automatically; the connection comes up as `ppp0` and receives an address. Supported models: EC200M, EC200S, EC200G. |
+| Wi-Fi module (RTL8821CS) | The device is present as `wlan0`; the release board test passed a Wi-Fi scan. |
+| USB 3.0 storage (USB1) | The release board test passed USB 3.0 storage with an exFAT file system. |
+| RTC (JSM8563T) | The RTC reports the time as `/dev/rtc0`; chrony keeps the system clock synchronized. The board has no RTC backup battery. |
+| CAN FD (J13) | Six ports enumerate as `can0` to `can5`; the kernel reports the bit-timing limits of each controller. |
+| RS-485 (J12) | Eight ports enumerate as serial devices `ttyS0`, `ttyS1` and `ttyS3` to `ttyS8`. |
+| GPIO | Four GPIO controllers are present: `gpiochip0` (24 lines), `gpiochip1` (87 lines), `gpiochip2` (73 lines) and `gpiochip3` (6 lines). |
+| I2C | Three I2C controllers are present as `i2c-0`, `i2c-1` and `i2c-2`, plus the multiplexer channels `i2c-3` to `i2c-10` and a fourth adapter `i2c-11`. |
+| Docker | Docker 26.1.5+dfsg1 and Docker Compose 2.26.1-4 report their versions on the board with `docker --version` and `docker compose version`. |
+
+## Not verified yet
+
+These connectors and functions exist on the hardware but have no verified result on this release:
+
+- Audio output through the headset jack (J7). The codec enumerates as ALSA card 0 (`Core67-EVM`), but audio playback was not part of the V1.0.0 board test.
+- LVDS output (J5). The display driver loads with the default software and `LVDS-1` reports `connected`; this only shows that the driver is loaded. No panel was lit, and the LVDS display was not part of the V1.0.0 board test. See [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+- MIPI CSI-2 cameras (JP2 to JP5). The default software does not enable cameras.
+- MIPI DSI display (JP1). Not enabled in the default software.
+- Second LVDS output (J6). Not enabled in the default software.
+- NVMe drive in the M.2 Key M socket. The socket is wired to PCIe Gen3 x1.
+- I2C touch panel on the LVDS connectors.
+- Bluetooth of the RTL8821CS module. It shares UART0 with the debug console and is not enabled.
+- A Wi-Fi connection to an access point; only a scan was tested.
+- A microSD card used as added storage; the card socket is used by the OS installer, and card storage is not tested on this release.
+- The switch ports other than the one exercised in the release board test; all five switch connections share the `end1` interface.
+
+:::note
+The Mini PCIe socket carries USB 2.0 and SIM signals only. PCI Express cards do not work in it. Suspend is not supported.
+:::

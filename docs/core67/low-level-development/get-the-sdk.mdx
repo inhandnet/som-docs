@@ -1,0 +1,107 @@
+---
+title: "Get the SDK"
+description: "Get the Core67 SDK, install the host packages, toolchain and base root file system."
+sidebar_position: 51
+---
+
+# Get the SDK
+
+The Core67 SDK is the board support package for the Core67 system on module and the Core67-EVM carrier. It builds the boot firmware, the Linux kernel and the Debian 13 root file system, and produces the images you install on the board. This page gets you a working build environment on your computer.
+
+## What is in the SDK
+
+| Directory | Contents |
+| --- | --- |
+| `board-support/` | TF-A, OP-TEE, U-Boot and kernel sources, TI firmware |
+| `configs/` | Kernel fragments and `security.toml` |
+| `filesystem/` | Base package list, system overlay, initramfs, SD installer |
+| `layout/` | A/B partition layout |
+| `rootfs/` | Account setup |
+| `scripts/` | Build, image, signing and check entry points |
+| `tests/` | Host tests |
+| `.github/workflows/` | CI and release checks |
+
+The build entry points are in `scripts/`. The SDK has no top-level Makefile.
+
+## Host requirements
+
+| Item | Requirement |
+| --- | --- |
+| OS | Ubuntu 24.04 LTS (x86_64) |
+| Filesystem | Case-sensitive, with symbolic link support |
+| Paths | No whitespace in the source, tool or output paths |
+| Privileges | Build as a normal user. Package installation and root file system assembly use sudo. |
+
+Use Bash and the system Python. Exit any active Python virtual environment before you build.
+
+## Clone the repository
+
+Changelog generation needs the full Git history, so do not use a shallow clone:
+
+```bash
+git clone https://github.com/inhandnet/Core67.git
+cd Core67
+git config --local core.hooksPath .githooks
+git config --local commit.template .github/commit-template.txt
+```
+
+Run all later commands from the repository root unless stated otherwise.
+
+## Install the host packages and the toolchain
+
+Review the package script before you run it. The second script builds the RAUC 1.13 host tool that is used for update bundles:
+
+```bash
+cat scripts/ci-prepare-host.sh
+bash scripts/ci-prepare-host.sh
+export RAUC=$(bash scripts/setup-rauc.sh "$PWD/out/rauc")
+```
+
+To reuse RAUC in a new terminal, run:
+
+```bash
+export RAUC="$PWD/out/rauc/bin/rauc"
+```
+
+The toolchain installer downloads Arm GNU Toolchain 13.3.Rel1 for AArch64 and for the Cortex-R5F, and verifies the SHA-256 of both. You do not need to install the TI SDK toolchain:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+gcc=$(bash scripts/setup-toolchain.sh "$PWD/out/compiler")
+export CROSS_COMPILE="${gcc%gcc}"
+"${CROSS_COMPILE}gcc" -dumpmachine
+"${CROSS_COMPILE}gcc" -dumpfullversion
+```
+
+Expect `aarch64-none-linux-gnu` and a 13.3.x version. The build finds the Cortex-R5F compiler next to this one. Set `CROSS_COMPILE_R5` only if you keep it elsewhere. To reuse the installed compiler in a new terminal, run:
+
+```bash
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-13.3.rel1-x86_64-aarch64-none-linux-gnu/bin/aarch64-none-linux-gnu-"
+```
+
+:::note
+For an offline install, pass the two original Arm archives to `setup-toolchain.sh` after the directory. For an offline boot build, set `SOM_FIXTURE_CACHE` to a directory with the public inputs listed in `scripts/prepare-dev-inputs.sh`. Both are checked against pinned digests.
+:::
+
+## Download the base root file system
+
+The Debian 13 arm64 base archive `filesystem/debian/debian13-arm64-base.tar.zst` is stored with Git LFS. Download it after cloning:
+
+```bash
+git lfs install --skip-repo
+git lfs pull
+```
+
+## Check the setup
+
+Run the two compiler checks from the section above. They must print `aarch64-none-linux-gnu` and a 13.3.x version. Then confirm that RAUC and the base archive are in place:
+
+```bash
+"$RAUC" --version
+ls -l filesystem/debian/debian13-arm64-base.tar.zst
+```
+
+If `git lfs pull` leaves a small text file instead of the archive, run it again inside the repository root.
+
+When the setup works, continue with [Build from source](/docs/core67/low-level-development/build-from-source/).

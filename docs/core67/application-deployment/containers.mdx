@@ -1,0 +1,106 @@
+---
+title: "Containers"
+description: "Run Docker and Compose applications on Core67."
+sidebar_position: 20
+---
+
+# Containers
+
+Core67 runs your applications in containers. Docker and Docker Compose are already installed, so you can package an application on your computer and run the same image on the board.
+
+:::note
+The versions below were checked on a Core67-EVM running the default software. The Docker commands in this page are generic Docker usage; pulling images from a registry needs Internet access.
+:::
+
+## What is included
+
+The image ships with Docker and Docker Compose. Check the versions on the board:
+
+```bash device
+docker --version
+docker compose version
+```
+
+```text output
+Docker version 26.1.5+dfsg1, build a72d7cd
+Docker Compose version 2.26.1-4
+```
+
+Core67 is an Arm 64-bit (`arm64`, also called `aarch64`) system. Pull images that provide an `arm64` variant; images built only for `amd64` do not run.
+
+Docker does not start at boot until containers exist. It starts on first use, or after boot once you have created containers. Docker commands need `sudo`: the first user is not a member of the `docker` group.
+
+## Run your first container
+
+1. Connect to the board over SSH or the serial console.
+2. Pull and run the `hello-world` test image:
+
+```bash device
+sudo docker run --rm hello-world
+```
+
+The message confirms that the Docker client, the daemon and the connection to the registry work. With `--rm`, the container is removed when it exits.
+
+## Use Compose
+
+Put your services in a `compose.yaml` file and start them from its directory. This example serves a static page with nginx on port 8080:
+
+```bash device
+mkdir -p ~/web/html && cd ~/web
+printf '<h1>Served from Core67</h1>\n' > html/index.html
+cat > compose.yaml <<'EOF'
+services:
+  web:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./html:/usr/share/nginx/html:ro
+    restart: unless-stopped
+EOF
+sudo docker compose up -d
+sudo docker compose ps
+```
+
+`ports` publishes container port 80 on port 8080 of the board, and `volumes` makes the `html` directory available inside the container. From another computer on the network, open `http://BOARD_IP:8080/`.
+
+Stop the services with `sudo docker compose down`.
+
+## Where data is stored
+
+The root file system is read-only. Application data, images and container layers go to the writable layer, which is backed by the `userdata` partition `/dev/mmcblk0p8`. `lsblk` lists this partition as 6.4G. After the first boot, `df -h` shows 6.2G with 5.9G available. Check your free space with `df -h`.
+
+Docker stores its data under `/var/lib/docker` on this writable layer, so images, containers and volumes survive a reboot and a system update. Anything written inside a container is lost when the container is recreated; keep application data in a bind mount, for example a folder in your home directory.
+
+## Access devices from a container
+
+A container sees only the devices you pass to it. Give it the device nodes it needs with `--device`, for example a serial port:
+
+```bash device
+sudo docker run --rm -it --device /dev/ttyS1 debian:trixie-slim bash
+```
+
+The RS-485 ports are `ttyS0`, `ttyS1` and `ttyS3` to `ttyS8`; the debug console is `ttyS2`. See [GPIO & peripherals](/docs/core67/application-development/gpio-and-peripherals/) for the device node of each interface. Your user can read serial ports, GPIO, I2C and SPI devices directly on the board, but a container still needs the matching `--device` option, and if the container does not run as root, add the matching groups with `--group-add`. Avoid `--privileged`: it exposes every device and removes most isolation.
+
+## Start at boot
+
+Docker starts after boot once containers exist. Add a restart policy so a container comes back with Docker:
+
+```bash device
+sudo docker update --restart unless-stopped my-container
+```
+
+For Compose services, set `restart: unless-stopped` on each service in the Compose file, as in the example above.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `permission denied` on the Docker socket | The first user is not in the `docker` group. Run the command with `sudo`. |
+| `Cannot connect to the Docker daemon` | Check the service with `sudo systemctl status docker --no-pager`. Docker starts on first use or after boot once containers exist. |
+| `no matching manifest for linux/arm64` | The image has no Arm 64-bit variant. Pick a multi-architecture image or build your own for `arm64`. |
+| Pulling an image times out | The board cannot reach the registry. Check Internet access and DNS. |
+| `no space left on device` | The writable layer shares the `userdata` partition. Remove unused images with `sudo docker image prune` and check `df -h`. |
+| Container does not start after reboot | Docker only starts after boot if containers already exist, and the container needs a restart policy. Check with `sudo docker ps -a`. |
+| A published port is not reachable | Check `sudo docker compose ps` for the port mapping, and check the board address with `ip -br -4 addr`. |
+| A service fails after boot | Run `systemctl --failed --no-pager`. On this image it reports `0 loaded units listed` in the default state. |

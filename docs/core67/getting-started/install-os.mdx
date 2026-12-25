@@ -1,0 +1,188 @@
+---
+title: "Install the OS"
+description: "Install Debian 13 on the Core67 eMMC with the SDFLASH SD card installer."
+sidebar_position: 4
+---
+
+# Install the OS
+
+The Core67 stores its system on the 8 GB eMMC. To install or restore the system, you write the SDFLASH installer to a microSD card and start the board with that card. The installer verifies the board, target and payload, then writes the Debian 13 image to the eMMC and erases the eMMC user area on its own.
+
+:::warning
+Writing the image erases the whole microSD card. An SDFLASH card also erases the eMMC user area, without a prompt, whenever the board starts with the card inserted. Back up your data before you continue, and store finished installer cards safely.
+:::
+
+## Download the image
+
+Download `Core67-SDFLASH-V1.0.0-20261225.img.xz` from the [resource download page](/docs/core67/resource-download/). The SD card installation needs only this file. The checksums are in the `SHA256SUMS` file on the same page, and the release notes on [GitHub](https://github.com/inhandnet/Core67/releases) list them as well. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core67/resource-download/version-map/). If you also need the plain eMMC image `Core67-BURN-V1.0.0-20261225.img.xz`, click **Release notes and all assets** on the resource download page and download it from the Assets section of the GitHub V1.0.0 release.
+
+The released images are signed with the public TI `custMpk` development key. Use them for evaluation and development. Before you ship a product, build images with your own signing keys, as described in [Secure boot & signing keys](/docs/core67/low-level-development/secure-boot/).
+
+## Check the download
+
+1. Open the release page for the version you downloaded and find the SHA-256 checksum of the image, or use the `SHA256SUMS` file.
+2. Compute the checksum on your computer. On Linux or macOS:
+
+```bash
+sha256sum Core67-SDFLASH-V1.0.0-20261225.img.xz
+```
+
+On Windows, use PowerShell or the command prompt:
+
+```bash
+certutil -hashfile Core67-SDFLASH-V1.0.0-20261225.img.xz SHA256
+```
+
+3. Compare the two values. If they differ, download the image again.
+
+## Write the image with Armbian Imager
+
+This is the recommended method. Download Armbian Imager from [imager.armbian.com](https://imager.armbian.com/) and install it. You also need a microSD card reader on your computer.
+
+1. Open Armbian Imager and click **Use Custom Image** at the lower left. Select the image file that you downloaded, then click **Open**.
+
+![Armbian Imager: select Use Custom Image and pick the image file](/img/core67/armbian-imager-1-select-the-image-3a95.webp)
+
+2. In the list of storage devices, select your microSD card. Check its name and size, so that you do not erase another drive.
+
+![Armbian Imager: select the microSD card](/img/core67/armbian-imager-2-select-the-card-d43a.webp)
+
+3. Check the summary under **Confirm Selection**, then click **Erase & Flash**. Keep the card connected while the image is written and verified. When **Flash complete!** appears, click **Done**.
+
+![Armbian Imager: write the image and wait for completion](/img/core67/armbian-imager-3-write-the-card-94fb.webp)
+
+4. Remove the card from the reader.
+
+## Write the image from the Linux command line
+
+You can also write the card from a Linux terminal. Writing erases the whole card.
+
+1. Insert the card and identify the device name. Compare the output before and after inserting the card:
+
+```bash
+lsblk -o NAME,SIZE,MODEL,TRAN,MOUNTPOINTS
+```
+
+2. Unmount the card. Replace `/dev/sdX` with the whole card device, not a partition. `umount` reports an error if the card is not mounted; ignore it.
+
+```bash
+sudo umount /dev/sdX?*
+```
+
+3. Write the image:
+
+```bash
+xz -dc Core67-SDFLASH-V1.0.0-20261225.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+sync
+```
+
+4. Remove the card.
+
+## Optional: change the settings on the card
+
+After writing, insert the card again and open the `SDFLASH` drive on your computer. Edit the existing `sysconfig.txt` with a text editor. It holds the user name, password, SSH public key, host name and time zone. Keep the file name and safely eject the card.
+
+The installer copies the file to the new system, and the system deletes it after the first boot. The card keeps its own copy, so delete the password from the card before you store it or pass it on.
+
+If the file contains a mistake, the default settings apply, and the message about the mistake appears only on the serial console.
+
+## Install on the board
+
+Keep the serial console connected, as described in [First boot](/docs/core67/getting-started/first-boot/). You watch the progress there. Write and check the card as described above before you start: depending on the eMMC, the board may start only from that card.
+
+1. Disconnect the 12 V power supply.
+2. Insert the SDFLASH card into the microSD socket U11.
+3. Reconnect the power. The board starts the installer in one of these three ways:
+
+| Situation | What the board does | Serial console |
+| --- | --- | --- |
+| The eMMC has the A/B loader | U-Boot finds the card, checks and verifies `flasher.itb`, and starts the flasher. | `startup: boot medium eMMC (mmc0)`, `startup: checking SD for flasher.itb`, `startup: SDFLASH card; starting the flasher` |
+| The eMMC is empty | The boot ROM starts the SD card in its backup boot mode. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)`, `startup: SDFLASH card; starting the flasher` |
+| You force the SD boot | Needed when the loader in the eMMC does not check the SD card. Short the boot points as described in the hardware instructions for your board revision, and release them again before the board returns to normal boot. The serial console shows the same SD boot lines as with an empty eMMC. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)` |
+
+The serial console then shows the installer at work:
+
+```text output
+SDFLASH [1s]: V1.0.0: started; feeding the watchdog
+SDFLASH [1s]: checking Core67-BURN-V1.0.0-20261225.img.xz
+SDFLASH [16s]: erasing the eMMC (discard and sanitize)
+SDFLASH [17s]: writing 432 MiB to the eMMC, the first 16 MiB last
+SDFLASH [25s]: written 80 / 432 MiB
+SDFLASH [36s]: written 144 / 432 MiB
+SDFLASH [47s]: written 208 / 432 MiB
+SDFLASH [57s]: written 272 / 432 MiB
+SDFLASH [63s]: written 336 / 432 MiB
+SDFLASH [65s]: written 400 / 432 MiB
+SDFLASH [66s]: written 432 / 432 MiB
+SDFLASH [67s]: verifying
+SDFLASH [79s]: writing the first 16 MiB (makes the eMMC bootable)
+SDFLASH [80s]: settings from sysconfig.txt copied
+SDFLASH [80s]: done: V1.0.0 written to the eMMC; remove the SD card to restart
+SDFLASH [110s]: waiting for the SD card to be removed
+SDFLASH [140s]: waiting for the SD card to be removed
+SDFLASH [170s]: waiting for the SD card to be removed
+SDFLASH [200s]: waiting for the SD card to be removed
+SDFLASH [230s]: waiting for the SD card to be removed
+SDFLASH [260s]: waiting for the SD card to be removed
+SDFLASH [290s]: waiting for the SD card to be removed
+SDFLASH [321s]: waiting for the SD card to be removed
+SDFLASH [351s]: waiting for the SD card to be removed
+SDFLASH [381s]: waiting for the SD card to be removed
+SDFLASH [411s]: waiting for the SD card to be removed
+SDFLASH [441s]: waiting for the SD card to be removed
+SDFLASH [471s]: waiting for the SD card to be removed
+SDFLASH [501s]: waiting for the SD card to be removed
+SDFLASH [531s]: waiting for the SD card to be removed
+SDFLASH [562s]: waiting for the SD card to be removed
+SDFLASH [577s]: SD card removed; restarting from the eMMC
+```
+
+4. Keep the power on until the line with `done:` appears: `SDFLASH [80s]: done: V1.0.0 written to the eMMC; remove the SD card to restart`. On our board, writing the 432 MiB image took about 80 seconds.
+5. Remove the card. The board waits for the removal and then restarts from the eMMC on its own; the serial console shows `SD card removed; restarting from the eMMC`.
+
+Do not power off while `SDFLASH ...` messages are still running.
+
+:::warning
+If the loader in the eMMC stops before it checks the SD card, the serial console may stay silent even with the card inserted. Do not erase anything in this situation. Check the module revision and contact support for its SD recovery procedure.
+:::
+
+The installer reports the model as `InHand Core67 (core only)` because it uses only SOM hardware. The installed system reports `InHand Core67 on Core67-EVM`.
+
+## Check the result
+
+After the restart, wait for the login prompt and log in as described in [First boot](/docs/core67/getting-started/first-boot/). The serial console shows `startup: boot medium eMMC (mmc0)` while the board boots from the eMMC. Then check the module and carrier:
+
+```bash device
+cat /proc/device-tree/model
+```
+
+```text output
+InHand Core67 on Core67-EVM
+```
+
+Check the installed version:
+
+```bash device
+cat /etc/som-release
+```
+
+After this installation the file lists `SOM_VERSION=V1.0.0`, the build time and `SOM_LAYOUT=ab1`.
+
+Then check that the board runs slot A of the A/B layout:
+
+```bash device
+rauc status
+```
+
+On a new installation you see `Booted from: rootfs.0 (A)` with slot A at `boot status: good`; slot B stays empty until the first update. The full output and what it means are in [System updates](/docs/core67/system-configuration/system-updates/#check-the-active-version).
+
+## If the installation fails
+
+| What you see | What to do |
+| --- | --- |
+| The board boots the old system and never mentions the flasher | The board already runs this A/B system, so check that the card is fully inserted and holds the SDFLASH image written from the downloaded file. Look for `startup: SDFLASH card; starting the flasher` in the serial output. If the eMMC runs other firmware whose loader does not check the SD card, force the SD boot as described in [Install on the board](#install-on-the-board). |
+| `SDFLASH card not used` in the serial output | The installer signature was rejected and the board continued from eMMC. Write the card again with the downloaded image. |
+| The board restarts on its own during the install | When the board started from the SD card and the flasher failed to boot, U-Boot waits 30 seconds and restarts the board. Check that the card holds the image written from the downloaded file, and start again from [Install on the board](#install-on-the-board). |
+| The install stops before the `done:` line | Keep the power on and leave the card in while `SDFLASH ...` messages are running. If the board lost power, start again from [Install on the board](#install-on-the-board). |
+| No output on the serial console | Check the 12 V supply, the crossed RX and TX wires, the GND wire, and the 115200 8N1 settings. If the loader in the eMMC stops before it checks the SD card, the console may stay silent even with the card inserted; see the note in [Install on the board](#install-on-the-board) and contact support for the SD recovery procedure. |
+| The new system does not start after the restart | Leave the SDFLASH card out of the socket and power cycle the board. An installer card left in erases the eMMC at the next start. |

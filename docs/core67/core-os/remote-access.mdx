@@ -1,0 +1,87 @@
+---
+title: "Remote access"
+description: "Log in to Core OS on Core67 over SSH, set up key login and transfer files with scp and rsync."
+sidebar_position: 12
+---
+
+# Remote access
+
+You can log in to Core OS from another computer on the same network with SSH. The board runs an OpenSSH server and accepts password login from the first boot. On a new board, log in with the initial password, and the system immediately requires a password change; the first login is shown in [Users & security settings](/docs/core67/core-os/users-and-security/#accounts-created-at-first-boot). There is no remote desktop in Core OS.
+
+## Log in with SSH
+
+1. Connect the board to your network with an Ethernet cable.
+2. Find the board address with `ip -br -4 addr show end0` on the serial console. For a direct cable to one of the switch ports, use the fixed address `192.168.4.100`; see [Network](/docs/core67/core-os/network/#ethernet).
+3. On your computer, run:
+
+```bash
+ssh debian@BOARD_IP
+```
+
+4. On the first connection, SSH shows the board's host key fingerprint. Each board creates its own SSH host keys during the first-boot setup, and the serial console prints the fingerprint of the ED25519 key then. Compare the two, then enter `yes`.
+5. Enter the password for `debian`; the characters are not shown. On a new board this is the initial password `123456`, and the system makes you set a new password before you get a shell. Over SSH, the connection closes after the change; log in again with the new password.
+
+The `root` account is locked and cannot log in over SSH.
+
+Type `exit` or press Ctrl+D to close the session.
+
+:::warning
+The first login must happen on a direct connection or a trusted network, because the initial password is public; see [First boot](/docs/core67/getting-started/first-boot/) for why, and [Install the OS](/docs/core67/getting-started/install-os/) for setting your own password in `sysconfig.txt` before installation.
+:::
+
+If the board is reinstalled, it creates a new host key and SSH refuses to connect with a `REMOTE HOST IDENTIFICATION HAS CHANGED` warning. Remove only the old entry, then connect again and check the new fingerprint:
+
+```bash
+ssh-keygen -R BOARD_IP
+```
+
+An unexpected key change can mean you reached a different device.
+
+## Use SSH keys
+
+Key login avoids sending the account password. Run these commands on your computer.
+
+1. Check for an existing key at `~/.ssh/id_ed25519.pub`. Reuse a suitable key, or create one:
+
+```bash
+ssh-keygen -t ed25519
+```
+
+2. Copy the public key to the board. Enter your board password one last time:
+
+```bash
+ssh-copy-id debian@BOARD_IP
+```
+
+3. Log in again. SSH no longer asks for the board password.
+
+After key login works for every account that needs remote access, you can turn off password login in the SSH policy. See [Users & security settings](/docs/core67/core-os/users-and-security/#ssh-policy), and keep the serial console available while you change SSH settings.
+
+## Transfer files
+
+The board includes the SFTP server and `rsync`. Run these commands on your computer.
+
+Copy a file to the board, and copy a file back:
+
+```bash
+scp LOCAL_FILE debian@BOARD_IP:~/
+scp debian@BOARD_IP:/etc/som-release ./som-release
+```
+
+Synchronize a directory; `rsync` transfers only files that changed:
+
+```bash
+rsync -av --progress project/ debian@BOARD_IP:~/project/
+```
+
+The trailing `/` on `project/` copies the directory contents. Use `scp -r` for a one-off recursive copy, or `sftp debian@BOARD_IP` for an interactive session with `put`, `get` and `ls`. Graphical SFTP clients also work with port 22 and your board login.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `Connection timed out` or `No route to host` | Check that the board is powered and connected, and that your computer is on the same network. Use the address from the serial console. |
+| `Connection refused` | Check that the board has finished booting and that the address is correct. Check the SSH service on the serial console with `systemctl status ssh --no-pager`. |
+| Key login still asks for a password | Run `ssh -v debian@BOARD_IP` on your computer to see which private key is offered. On the board, check that `~/.ssh` has mode 700 and `~/.ssh/authorized_keys` has mode 600 and holds the key for the account you use. |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | If you reinstalled the board, remove the old entry with `ssh-keygen -R BOARD_IP`. Otherwise, check that you reached the right device. |
+| The password is rejected | The password was set on first boot. Reset the system with the SD card installer if it is lost; this erases the eMMC. |

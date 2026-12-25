@@ -1,0 +1,63 @@
+---
+title: "Overview"
+description: "Which Cortex-R5F cores are free on Core67 and which DDR ranges your firmware must use."
+sidebar_position: 34
+---
+
+# Overview
+
+The AM6734 combines four Cortex-A53 cores running Linux with three Cortex-R5F cores at 800 MHz. Two of the R5F cores are reserved for your firmware. Linux loads the firmware with remoteproc, and your firmware exchanges messages with Linux over RPMsg.
+
+## Which cores you can use
+
+| Core | Linux node | Firmware file at boot | Free for your firmware |
+| --- | --- | --- | --- |
+| MCU R5F | `79000000.r5f` | `j722s-mcu-r5f0_0-fw` | Yes |
+| MAIN R5F | `78400000.r5f` | `j722s-main-r5f0_0-fw` | Yes |
+| Device manager R5F | `78000000.r5f` | Started by the boot firmware | No |
+
+The device manager core runs the TI device manager, which handles resource and power management for the SoC. The boot firmware starts it before Linux, and Linux attaches to it in IPC-only mode. You cannot load firmware on it from Linux, and stopping it stops the SoC services it provides. Leave that core alone.
+
+The `remoteprocN` numbers follow probe order and can differ between boards. Select a core by its name, not by its number; [Build and run firmware](/docs/core67/real-time-cores/build-and-run/#find-the-core) shows the numbering observed on a Core67-EVM.
+
+The image ships without firmware for the two application cores. A core stays `offline` if its default file is missing at boot.
+
+## Memory reserved for the cores
+
+The device tree reserves DDR ranges for each core. Linux keeps the first MiB of each application R5F area, at `0xa1000000` and `0xa2000000`, for DMA:
+
+| Range | Use |
+| --- | --- |
+| `0xa0000000`–`0xa00fffff` (reserved node `memory@a0000000`) | 1 MiB DMA pool of the device manager core. Do not use. |
+| `0xa0100000`–`0xa0ffffff` | Reserved for the device manager core. Its ELF places the stacks at `0xa0ffac00`–`0xa0ffffff`. Do not use. |
+| `0xa1000000`–`0xa10fffff` | 1 MiB DMA area of the MCU R5F. Keep load segments out. |
+| `0xa1100000`–`0xa13effff` and `0xa1400000`–`0xa1ffffff` | MCU R5F firmware load segments |
+| `0xa13f0000`–`0xa13fffff` | 64 KiB guard area. Leave untouched. |
+| `0xa2000000`–`0xa20fffff` | 1 MiB DMA area of the MAIN R5F. Keep load segments out. |
+| `0xa2100000`–`0xa2ffffff` | MAIN R5F firmware load segments |
+| `0xa5000000`–`0xa6bfffff` | 28 MiB shared by the MCU and MAIN R5F |
+
+:::warning
+Check each DDR load segment against this table, including its end address. Runtime writes outside the allocated ranges can corrupt other firmware or Linux.
+:::
+
+The boot log confirms the reservations on a running board. The complete log, from power-on to the login prompt, is in [Storage & boot](/docs/core67/system-configuration/storage-and-boot/#full-boot-log); the line for the guard area is:
+
+```text output
+[    0.000000] OF: reserved mem: 0x00000000a13f0000..0x00000000a13fffff (64 KiB) nomap non-reusable memory@a13f0000
+```
+
+## Build and load your firmware
+
+Build your firmware with the TI MCU+ SDK for J722S and link its load segments to the ranges above. See [SDK setup](/docs/core67/real-time-cores/sdk-setup/).
+
+To load and start the firmware from Linux, see [Build and run firmware](/docs/core67/real-time-cores/build-and-run/).
+
+To exchange messages between your firmware and Linux, see [Linux communication (RPMsg)](/docs/core67/real-time-cores/rpmsg/).
+
+## Points to keep in mind
+
+- Core67 has no C75 cores.
+- Linux uses MCU_UART0 as `ttyS1` (RS-485 port P7). Disable logging on that UART in firmware or examples to avoid concurrent access.
+
+Next: [SDK setup](/docs/core67/real-time-cores/sdk-setup/).
