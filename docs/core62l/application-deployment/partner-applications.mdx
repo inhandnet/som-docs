@@ -1,9 +1,169 @@
 ---
 title: "Partner applications"
-description: "Partner applications for Core62L."
+description: "Run Node-RED in a Docker container on Core62L: start the container, deploy HTTP flows and protect the editor."
 sidebar_position: 21
 ---
 
 # Partner applications
 
-Coming soon.
+This page lists the third-party applications whose steps we have run on real boards. Each entry gives the version, the install steps, the observed result and the board the steps ran on.
+
+:::note[Test conditions]
+The steps on this page were run on a Core67-EVM with firmware V1.0.0. Core62L firmware V1.0.1 installs the same 350 Debian packages in the same versions, including Docker 26.1.5, so the same commands apply. Node-RED has not been run on a Core62L board yet. The kernel and the processor differ, so expect different start times and memory figures.
+:::
+
+## Node-RED
+
+Node-RED is a browser-based editor for connecting devices, APIs and online services. Node-RED runs in a Docker container with the official `nodered/node-red` image. The test used the `latest` image, downloaded on 2026-12-26. It contains Node-RED 5.0.12 with Node.js 24.24.0, is built for arm64, and has digest `sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8`.
+
+Docker commands need `sudo`. The reason is on the [Containers](/docs/core62l/application-deployment/containers/) page. The board needs access to Docker Hub. If the download times out, configure a registry mirror or a proxy as described in the Docker documentation.
+
+### Start the container
+
+1. Create a named volume for the flows.
+2. Start the container with port 1880 published and the volume mounted at `/data`.
+3. Check the container status.
+
+```bash device
+sudo docker volume create node_red_data
+sudo docker run -d --name nodered --restart unless-stopped \
+    -p 1880:1880 -v node_red_data:/data nodered/node-red
+sudo docker ps
+```
+
+The first run downloads the image from Docker Hub. `docker images` shows 695 MB, and the image occupies about 800 MB of storage space in total. The editor is ready after about 9 seconds. `docker ps` first reports `health: starting` and reports `healthy` after about 31 seconds (measured on a Core67-EVM):
+
+```text output
+CONTAINER ID   IMAGE              COMMAND             CREATED          STATUS                    PORTS                                       NAMES
+94c2ee6a1979   nodered/node-red   "./entrypoint.sh"   33 seconds ago   Up 31 seconds (healthy)   0.0.0.0:1880->1880/tcp, :::1880->1880/tcp   nodered
+```
+
+`--restart unless-stopped` brings the container back when the Docker service restarts.
+
+### Open the editor
+
+On a computer in the same network, open `http://BOARD_IP:1880/` in a browser. Find the board address first:
+
+```bash device
+ip -br -4 address
+```
+
+The first visit asks about update notifications and shows a welcome wizard. You can dismiss both.
+
+### Deploy a first flow
+
+Build a flow with two HTTP endpoints. The first endpoint answers a fixed greeting; the second reads the temperature from the board.
+
+1. Drag an http in node onto the canvas. Set the method to GET and the URL to `/hello`.
+2. Add a template node with the content `Hello from Node-RED on this board` and connect the http in node to it.
+3. Add an http response node and connect the template node to it.
+4. Drag a second http in node onto the canvas. Set the method to GET and the URL to `/temperature`.
+5. Add a read file node. Set the filename to `/sys/class/thermal/thermal_zone0/temp` and the output to `a single utf8 string`.
+6. Add a function node with two lines:
+
+```js
+msg.payload = { celsius: Number(msg.payload) / 1000 };
+return msg;
+```
+
+7. Connect the second http in node to the read file node, the read file node to the function node, and the function node to a second http response node.
+8. Click Deploy.
+
+![Node-RED editor served from a Core67-EVM, showing a flow with two HTTP endpoints](/img/core62l/node-red-editor-1fa5.webp)
+
+Call both endpoints from your computer (measured on a Core67-EVM):
+
+```bash
+curl http://BOARD_IP:1880/hello
+curl http://BOARD_IP:1880/temperature
+```
+
+```text output
+Hello from Node-RED on this board
+{"celsius":50.158}
+```
+
+The temperature endpoint reads the internal sensor of the chip through `/sys/class/thermal/thermal_zone0/temp`. The value changes with each call.
+
+### Protect the editor
+
+:::warning[The editor has no login by default]
+Port 1880 is reachable from the whole network. Set up a login, or restrict the port to the local host, before you leave the board running.
+:::
+
+**Set up a login.** These steps were run and checked on the Core67-EVM.
+
+1. Create a password hash:
+
+```bash device
+sudo docker exec -it nodered npx node-red admin hash-pw
+```
+
+Enter a password. The command prints one hash line that starts with `$2`.
+
+2. Copy the settings file out of the container:
+
+```bash device
+sudo docker cp nodered:/data/settings.js settings.js
+```
+
+3. Edit `settings.js`. Remove the `//` in front of each line of the `adminAuth` block and set the value of `password` to the hash from step 1.
+
+4. Copy the file back and restart the container:
+
+```bash device
+sudo docker cp settings.js nodered:/data/settings.js
+sudo docker restart nodered
+```
+
+With the login active, a request to `/flows` without login returns `401` (measured on a Core67-EVM). The HTTP endpoints of your flows, such as `/hello`, are not protected by the editor login and stay reachable directly.
+
+Node-RED's own security guide is [Securing Node-RED](https://nodered.org/docs/user-guide/runtime/securing-node-red).
+
+**Restrict the port to the local host.** In the `docker run` command, replace `-p 1880:1880` with `-p 127.0.0.1:1880:1880`. Connections from the network are then refused. To reach the editor anyway, open an SSH tunnel from your computer:
+
+```bash
+ssh -N -L 18800:127.0.0.1:1880 debian@BOARD_IP
+```
+
+Then open `http://127.0.0.1:18800/` in the browser.
+
+### Update or remove
+
+To update Node-RED:
+
+1. Pull the new image.
+
+```bash device
+sudo docker pull nodered/node-red
+```
+
+2. Remove the container.
+
+```bash device
+sudo docker rm -f nodered
+```
+
+3. Run the same `docker run` command as in [Start the container](#start-the-container). The flows stay in the `node_red_data` volume.
+
+Persistence of the flows was tested on the Core67-EVM: after `docker restart`, after removing the container and recreating it with the same volume, and after restarting the Docker service, the flows were still there and the endpoints answered as before. Recovery after a full power cycle of the board has not been tested.
+
+To remove Node-RED completely:
+
+```bash device
+sudo docker rm -f nodered
+sudo docker volume rm node_red_data
+```
+
+:::warning[Removing the volume removes the flows]
+`sudo docker volume rm node_red_data` deletes the flows together with the volume.
+:::
+
+### Resource use
+
+With the container idle, measured on a Core67-EVM: the container uses 64 MB of memory and the CPU stays near 0%. That board has 887 MB of usable memory, 647 MB of which were still free with the container running. The Core62L has a single-core Cortex-A53 at 1.25 GHz, while the Core67 in the test has four cores at 1.4 GHz. These figures have not been measured on Core62L.
+
+## Related pages
+
+- [Containers](/docs/core62l/application-deployment/containers/): why Docker commands need `sudo`, and how Docker is set up on the board.
+- [Works with Core62L](/docs/core62l/application-deployment/works-with/): the current verification status of Node-RED on Core62L.

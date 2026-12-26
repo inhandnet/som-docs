@@ -178,10 +178,10 @@ U33 is supplied with about 3.8 V, not the standard 3.3 V. Use only a modem that 
 
 U7 is the microSD card socket. A 4 MB SPI NOR flash is also on the board; Linux shows it as `mtdblock0`. The eMMC is `mmcblk0`. The partition layout and mount points are in [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
 
-To boot from the SD card, put a jumper on J10 pins 29 and 30 (marked B9). See [Storage & boot](/docs/core62l/system-configuration/storage-and-boot/).
+When the eMMC is empty, the boot ROM starts from the installer card on its own; no jumper is needed. Only when the eMMC holds another bootloader, put a jumper on J10 pins 29 and 30 (marked B9) to force a boot from the SD card. See [Force a boot from the SD card](/docs/core62l/getting-started/install-os/#force-a-boot-from-the-sd-card).
 
 :::warning[The boot jumper is for the installer card only]
-On V1.0.0 there is no system that runs directly from the card. The card image is the installer, and starting the board with it erases the eMMC user area without a prompt.
+There is no system that runs directly from the card. The card image is the installer, and starting the board with it erases the eMMC user area without a prompt.
 :::
 
 ## GPIO headers
@@ -256,7 +256,7 @@ The full pin tables for J19 and J20 are in the [EVM pinout document](/docs/core6
 
 ## Boot mode header J10
 
-J10 is a 2 x 20 header. It carries the 16 boot mode pins of the module, each pair marked B0 to B15. With no jumper, the module boots from eMMC. A jumper on pins 29 and 30 (B9) sets BOOTMODE09 high, and the module boots from the microSD card first. Disconnect power before you fit or remove the jumper, and remove the jumper to return to eMMC boot.
+J10 is a 2 x 20 header. It carries the 16 boot mode pins of the module, each pair marked B0 to B15. With no jumper, the module boots from eMMC. If the eMMC is empty, the boot ROM then starts from the microSD card. A jumper on pins 29 and 30 (B9) sets BOOTMODE09 high, and the module boots from the microSD card first. Disconnect power before you fit or remove the jumper, and remove the jumper to return to eMMC boot.
 
 Pins 11, 13 and 15 are marked Do not connect; leave them open. The full pin table for J10 is in the [EVM pinout document](/docs/core62l/resource-download/).
 

@@ -121,7 +121,7 @@ With your own signing keys this changes: the loader on the board was built with 
 4. Wait for `done:` and `written to the eMMC`.
 5. Disconnect power before you remove the card and the jumper, then power on again.
 
-This jumper method also applies to a blank board or to a board that runs other firmware. Disconnect power before you fit or remove the jumper.
+An empty eMMC starts from the installer card on its own, without the jumper. Use the jumper method only on a board that runs other firmware and whose bootloader does not check the SD card. Disconnect power before you fit or remove the jumper.
 
 The installer reports the model as `InHand Core62L (core only)` because it runs with SOM hardware only. The installed system reports `InHand Core62L on Core62L-EVM`.
 

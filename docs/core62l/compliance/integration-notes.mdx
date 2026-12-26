@@ -1,9 +1,84 @@
 ---
 title: "Integration notes"
-description: "Integration notes for Core62L."
+description: "What to keep in mind when you build Core62L into your own product and plan its certification."
 sidebar_position: 48
 ---
 
 # Integration notes
 
-Coming soon.
+This page is for customers who build the Core62L module into their own product. It lists what to keep in mind for the certification of that product. It does not state any certification results for the module.
+
+As of 2026-12-26, no certification certificates or test reports for the Core62L module have been published. Do not assume that the module carries any approval.
+
+## What the module is and is not
+
+The Core62L module is a component with two board-to-board connectors. It has no enclosure, no power supply of its own and no antenna. Your carrier board, enclosure, power supply and cables are part of what gets certified.
+
+The module itself has no radio. The Wi-Fi and Bluetooth module (RTL8821CS) sits on the Core62L-EVM carrier board. The Core62L module therefore has no radio certification number and no antenna requirements of its own.
+
+The Core62L-EVM is for evaluation. Its layout, connectors and test results are not a reference conclusion for a final product or a certification sample.
+
+## Plan the certification of your product
+
+The certification of the final product is done on the whole product, by you as the manufacturer of that product. Plan it with the final hardware and the final software:
+
+- Choose the target markets first, because they decide which test scope applies.
+- Reserve time for the tests in your project schedule.
+- Keep the module documentation at hand. If you need module data to support your certification, [contact us](/contact/).
+
+This page gives planning advice only. It does not replace the requirements of the test labs or authorities in your markets.
+
+## Design points that affect EMC and safety
+
+These points about the module come from the hardware documentation. Check them on your carrier board:
+
+| Point | Value | Where |
+|---|---|---|
+| Main supply | 3.3 V, 1 A, on VCC_3V3_MAIN, J2 pins 1, 3, 5, 7 and 9 | [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/) |
+| Operating temperature | -25 to 85 °C | [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/) |
+| Board-to-board connector | 2 x 100 pins, 3 mm mated height | [Mechanical](/docs/core62l/hardware-development/mechanical/) |
+| Signal levels | 1.8 V and 3.3 V signals are mixed on J1 and J2 | [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/) |
+
+Because 1.8 V and 3.3 V signals share the same connectors, keep the two domains apart in your carrier routing and respect the level limits of each pin.
+
+General advice for the carrier design:
+
+- Connect all ground pins of the module connectors to a solid ground plane.
+- Route high-speed differential pairs with controlled impedance.
+- Place ESD and surge protection on external interfaces, close to the connector.
+- Plan for thermal headroom around the module.
+
+## If your product has a radio
+
+The module has no radio of its own. If you add a wireless module to your carrier board:
+
+- Use the certification documents of the wireless module vendor for that module.
+- Follow the vendor's integration instructions for antenna selection, module placement and routing.
+- Label the product as the vendor's integration instructions require.
+
+## Labels and documents
+
+Keep the product identification consistent across the product:
+
+- Record the model and hardware version of the module, and the firmware version on the board.
+- Prepare the product label with your own product name and marking; the module markings alone do not identify your product.
+- Archive the carrier schematic, the bill of materials and the firmware version that the certification samples ran.
+
+## Before you send samples to a test lab
+
+Check that you have:
+
+- Module model and hardware version
+- Firmware version, shown by `cat /etc/som-release`
+- Carrier board schematic
+- Power adapter model
+- List of all cables and peripherals used in the tests
+- Enclosure and cooling method as used in the final product
+- Certification documents of the wireless module, if your product has a radio
+- A test program that makes all interfaces work at the same time
+
+## Related pages
+
+- [Hardware interfaces](/docs/core62l/hardware-development/hardware-interfaces/): connector map, signal levels and the 1.8 V / 3.3 V mix on J1 and J2.
+- [Power & thermal](/docs/core62l/hardware-development/power-and-thermal/): supply requirements and operating temperature.
+- [Mechanical](/docs/core62l/hardware-development/mechanical/): module dimensions and connector heights.

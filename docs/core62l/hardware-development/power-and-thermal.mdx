@@ -41,10 +41,10 @@ Starting the board with an accepted SDFLASH card erases the eMMC user area witho
 
 2. Check the watchdog jumper J9 (marked DIS WTD). Open, the external watchdog stays enabled. A jumper on pins 1 and 2 disables it.
 3. Connect the 12 V supply to J5. Boot messages appear on the debug console.
-4. The default boot source is eMMC. To boot from the microSD card, put a jumper on J10 pins 29 and 30, then remove it after boot. Disconnect power before you fit or remove the jumper.
+4. The board boots from eMMC by default. If the eMMC is empty, the boot ROM starts from the installer card on its own, without a jumper. Put a jumper on J10 pins 29 and 30 only if the bootloader in the eMMC does not check the SD card, or if the signing keys were changed; this forces boot from the microSD card. Disconnect power before you fit or remove the jumper. See *Force a boot from the SD card* in [Install the OS](/docs/core62l/getting-started/install-os/).
 
 :::warning[The boot jumper is for the installer card only]
-On V1.0.0 there is no system that runs directly from the card. The card image is the installer, and starting the board with the jumper fitted erases the eMMC user area.
+There is no system that runs directly from the card. The card image is the installer, and starting the board with the jumper fitted erases the eMMC user area.
 :::
 
 The reset buttons pull the reset inputs low: SW1 (Cold RST) for a cold reset, SW2 (Warm RST) for a warm reset.
