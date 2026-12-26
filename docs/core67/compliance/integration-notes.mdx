@@ -1,9 +1,78 @@
 ---
 title: "Integration notes"
-description: "Integration notes for Core67."
+description: "Certification considerations when you build the Core67 module into your own product."
 sidebar_position: 48
 ---
 
 # Integration notes
 
-Coming soon.
+This page is for customers who build the Core67 module into their own product. It explains what the module is in a certification sense, which design points affect EMC and safety, and what to prepare before you certify the finished device.
+
+:::warning
+As of 2026-12-26, no certification certificates or test reports are published for the Core67 module. Nothing on this page states or implies that the module or a design based on it has passed any standard.
+:::
+
+## What the module is and is not
+
+The Core67 is a core module, not a finished product. You certify your product as the device manufacturer, on the complete device with its carrier board, enclosure, power supply and cables.
+
+The module itself has no radio. The Wi-Fi module (RTL8821CS) and the 4G modem are on the Core67-EVM evaluation board. The module therefore has no radio certification identifier of its own and no antenna requirements.
+
+:::warning[The evaluation board is not a reference]
+The Core67-EVM is for evaluation. Do not treat results obtained on it as a conclusion for a final product or a certification sample.
+:::
+
+## Plan the certification of your product
+
+Certification of the final product is carried out by the device manufacturer on the complete device. Plan the module-related questions into your own certification schedule.
+
+When you need module documentation to support the certification of your product, [contact us](/contact/).
+
+## Design points that affect EMC and safety
+
+These design points come from the module documentation:
+
+- The main supply is 3.3 V DC, 4 A, on VCC_3V3_MAIN (J1 odd pins 1 to 15). See [Power & thermal](/docs/core67/hardware-development/power-and-thermal/).
+- VCC_5V is connected only if your carrier board uses the SD card interface (MMC1). See [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
+- The operating temperature range is −25 to 85 °C.
+- The board-to-board connectors are two Amphenol connectors with 320 pins in total and a mated height of 5 mm. See [Mechanical](/docs/core67/hardware-development/mechanical/).
+- RGMII, MDIO and SDIO signals are 1.8 V; most other signals are 3.3 V.
+
+The following are design suggestions, not requirements:
+
+- Connect all ground pins of the board-to-board connectors to a solid ground plane on the carrier board.
+- Route high-speed differential pairs with controlled impedance.
+- Place ESD and surge protection close to the connectors of interfaces that leave the enclosure.
+- Test with the final enclosure, the final power supply, the longest cables and the maximum load.
+- Run the final software version with all clocks and peripherals active.
+- Leave thermal headroom so the module stays within its temperature range.
+
+## If your product has a radio
+
+If you add a wireless module to your carrier board:
+
+1. Use the certification documents of the wireless module vendor.
+2. Follow the vendor's integration instructions for antenna selection, placement and board layout.
+3. Apply the vendor's labeling instructions to your product.
+
+## Labels and documents
+
+Product marking and the declaration of conformity are issued by the device manufacturer for the complete device. When you need module documentation for your labeling or filings, [contact us](/contact/).
+
+## Before you send samples to a test lab
+
+- Module model and hardware version
+- Firmware version, shown by `cat /etc/som-release`
+- Carrier board schematics
+- Power adapter model
+- List of all cables and peripherals
+- Enclosure and cooling method
+- Certification documents of any wireless module
+- A test program that exercises all interfaces at the same time
+
+## Related pages
+
+- [Power & thermal](/docs/core67/hardware-development/power-and-thermal/): supply requirements and temperature readings.
+- [Mechanical](/docs/core67/hardware-development/mechanical/): dimensions, mounting holes and connector heights.
+- [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/): connectors, pin tables and signal levels.
+- [Compliance](/docs/core67/compliance/): the compliance section overview.

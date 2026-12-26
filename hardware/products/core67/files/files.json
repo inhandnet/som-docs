@@ -97,11 +97,11 @@
   {
    "category": "user_manual",
    "title": "User manual (PDF)",
-   "file": "Core67_user_manual_V1.0.0-20261225.pdf",
+   "file": "Core67_user_manual_V1.0.0-20261226.pdf",
    "version": "V1.0.0",
-   "date": "2026-12-25",
-   "bytes": 3990492,
-   "sha256": "a61601ab0a719210300dd9db0ada22550caafef1b0235c892d2bf4f9ab55277e"
+   "date": "2026-12-26",
+   "bytes": 4220228,
+   "sha256": "6c26ed545e1aef6fe0fffe1de96905c9305a3d3d9f927e5344e77f04a8384d8f"
   }
  ]
 }
