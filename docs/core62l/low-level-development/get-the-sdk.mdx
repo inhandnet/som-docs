@@ -35,11 +35,12 @@ Use Bash and the system Python. Exit any active Python virtual environment.
 
 ## Clone the repository
 
-Changelog generation needs the full Git history, so do not use a shallow clone:
+Changelog generation needs the full Git history, so do not use a shallow clone. Check out the release tag after cloning:
 
 ```bash
 git clone https://github.com/inhandnet/Core62L.git
 cd Core62L
+git checkout --detach V1.0.1
 git config --local core.hooksPath .githooks
 git config --local commit.template .github/commit-template.txt
 ```

@@ -20,7 +20,7 @@ export CROSS_COMPILE="$PWD/out/compiler/arm-gnu-toolchain-15.2.rel1-x86_64-aarch
 export RAUC="$PWD/out/rauc/bin/rauc"
 unset BASE KEYS BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
 export OUT="$HOME/som-build-01"
-export VER=V1.0.0 JOBS=4
+export VER=V1.0.1 JOBS=4
 bash scripts/build-ab.sh
 (cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
 ```
@@ -34,7 +34,7 @@ bash scripts/build-ab.sh images
 (cd "$BUILD_DIR/package/images" && sha256sum -c SHA256SUMS)
 ```
 
-`VER` sets the firmware version. A build that has not been tested on a board contains a `PENDING-VALIDATION.txt` file.
+`VER` sets the firmware version. The released V1.0.0 firmware has been tested on a board. A fresh V1.0.1 build has not: its images contain a `PENDING-VALIDATION.txt` file until it passes board testing.
 
 ## Build the boot firmware
 

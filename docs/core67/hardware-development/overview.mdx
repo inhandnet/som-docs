@@ -6,7 +6,7 @@ sidebar_position: 39
 
 # Overview & specifications
 
-Core67 is a system on module based on the TI AM6734. It drives up to three displays over two LVDS channels and MIPI DSI, and adds a five-port Ethernet switch, five CAN FD channels and two real-time cores for your firmware. It suits industrial HMI, multi-display terminals, industrial control and edge computing gateway designs.
+Core67 is a system on module based on the TI AM6734. The module can drive two single-link LVDS displays or one dual-link LVDS display, and one MIPI DSI display. It also adds a five-port Ethernet switch, five CAN FD channels and two real-time cores for your firmware. It suits industrial HMI, multi-display terminals, industrial control and edge computing gateway designs.
 
 ![Core67 module, component side](/img/core67/core67-som-a6ab.webp)
 
@@ -32,9 +32,11 @@ The Core67-EVK kit contains a Core67 module mounted on the Core67-EVM evaluation
 | Kit item | What it gives you |
 |---|---|
 | Core67 module | The system on module described in this documentation |
-| Core67-EVM evaluation board | 12 V DC input, 1 x Gigabit and 5 x 10/100 Mbps Ethernet, debug UART, 8 x RS-485, 6 x CAN FD, 2 x LVDS and 1 x MIPI DSI display, 4 x MIPI CSI-2 camera, headset jack, USB 3.0 host, microSD socket, M.2 socket for an NVMe drive, Wi-Fi and a Mini PCIe socket for 4G |
+| Core67-EVM evaluation board | 12 V DC input, 1 x Gigabit and 5 x 10/100 Mbps Ethernet, debug UART, 8 x RS-485, 6 x CAN FD, 2 x LVDS (J5, J6) and 1 x MIPI DSI (JP1) display connectors, 4 x MIPI CSI-2 camera, headset jack, USB 3.0 host, microSD socket, M.2 socket for an NVMe drive, Wi-Fi and a Mini PCIe socket for 4G |
 
 ![Core67-EVM evaluation board](/img/core67/core67-evm-2821.webp)
+
+In the V1.0.0 default software, only the 1024 x 600 LVDS panel on connector J5 is enabled. The second LVDS connector J6 and the MIPI DSI connector JP1 are not enabled. The display driver reports `LVDS-1` as `connected`, which only shows that the driver is loaded; this release has not been tested with a connected LVDS panel. See [Display & audio](/docs/core67/core-os/display-and-audio/) and [Works with Core67](/docs/core67/application-deployment/works-with/).
 
 The connector locations, pin tables and check commands for the EVM are in [Hardware interfaces](/docs/core67/hardware-development/hardware-interfaces/).
 

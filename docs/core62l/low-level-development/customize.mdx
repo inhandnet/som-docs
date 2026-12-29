@@ -57,10 +57,11 @@ sudo bash filesystem/debian/build.sh "$HOME/som-inputs/new-base.tar.zst"
 
 3. Review the new archive's accounts, permissions, firmware and licenses before you update `base.sha256`. A new archive has a different digest, because Debian packages change over time. Do not change the digest only to pass the check.
 4. Set `BASE` to the new archive and rebuild fully with a new `OUT`: `bash scripts/build-ab.sh`.
-5. Install the image on the board and check the package:
+5. Install the image on the board and check the package. Set `PKG` to the package name in quotes:
 
 ```bash device
-dpkg -l | grep <package>
+PKG="<package-name>"
+dpkg -l | grep "$PKG"
 ```
 
 ## Add your own files or services
@@ -70,10 +71,11 @@ The build packs `filesystem/overlay/`, `rootfs/enroll` and the kernel modules in
 1. Add your files under `filesystem/overlay/`. The path inside the overlay is the path on the board: `filesystem/overlay/etc/example.conf` becomes `/etc/example.conf`.
 2. For a service that must start at boot, place a symlink in `filesystem/overlay/etc/systemd/system/multi-user.target.wants/` that points to your unit, and add the same line to `filesystem/debian/enabled-units.list`. If the list does not match the enabled units, the build stops with `enabled units differ ...`.
 3. Rebuild only the images with a new `BUILD_DIR`: `bash scripts/build-ab.sh images`.
-4. Confirm on the board:
+4. Confirm on the board. Set `UNIT` to the unit name in quotes:
 
 ```bash device
-systemctl status <service>
+UNIT="<unit-name>"
+systemctl status "$UNIT"
 ```
 
 ## Change the security settings
@@ -131,6 +133,10 @@ SOM_VERSION=V1.0.0
 SOM_BUILD_TIME=2026-12-23T03:25:49Z
 SOM_LAYOUT=ab1
 ```
+
+:::note
+The output above is a historical example from an earlier build. The current release is V1.0.1. A board reports the version from `VER` that it was built with.
+:::
 
 The U-Boot version also appears in the first lines on the serial console, for example `U-Boot 2026.01-core62l-1.0.0`.
 
