@@ -15,8 +15,10 @@ Python 3.13.5 is installed with `pip` and `venv`. Create a virtual environment f
 ```bash device
 python3 -m venv ~/myapp-venv
 source ~/myapp-venv/bin/activate
-pip install <package>
+pip install -- "${PACKAGE:?Set PACKAGE first}"
 ```
+
+Set `PACKAGE` to the name of the package you need before you run the block. The command stops with an error if `PACKAGE` is empty, and the `--` ends pip's option list, so nothing after it is treated as an option.
 
 Your home directory is on the writable layer, so the environment survives a reboot. The system Python also has the `python3-can`, `python3-libgpiod` and `python3-serial` modules, so you can use CAN, GPIO and serial ports from Python without extra packages.
 

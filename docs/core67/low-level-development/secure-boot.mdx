@@ -6,7 +6,9 @@ sidebar_position: 55
 
 # Secure boot & signing keys
 
-Every Core67 boot image is signed, and each stage is checked before the next one starts. This page explains the boot chain, the keys, how to build with your own keys and what locking the device means. The released V1.0.0 images are signed with the public TI `custMpk` development key; use them for evaluation and development only.
+Every Core67 boot image is signed, and each stage is checked before the next one starts. This page explains the boot chain, the keys, how to build with your own keys and what locking the device means. Support for signed boot images does not mean that a device is locked; these are two separate states, and this page covers both.
+
+The released V1.0.0 images are signed with the public TI `custMpk` development key. They are for development and evaluation only; build with your own production keys before you ship.
 
 ## How the boot chain is verified
 
@@ -41,10 +43,10 @@ The TI development private key is public and cannot prove who built the firmware
 To create a separate TI development profile explicitly, run:
 
 ```bash
-python3 -IB scripts/sdk-security.py init-dev --keys <directory>
+python3 -IB scripts/sdk-security.py init-dev --keys "${KEYS:?Set KEYS first}"
 ```
 
-It stages the pinned upstream test fixtures and is marked for test use only. TI development credentials cannot enable provisioning.
+Set `KEYS` to a quoted path to a new directory outside the repository that does not exist yet, and keep that directory for this profile only. The command stops with an error if `KEYS` is empty. The command stages the pinned upstream test fixtures and is marked for test use only. TI development credentials cannot enable provisioning.
 
 ## Create your own keys
 

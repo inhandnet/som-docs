@@ -6,7 +6,7 @@ sidebar_position: 55
 
 # Secure boot & signing keys
 
-Core62L images are signed. The boot chain, the FIT images and the RAUC update bundle all carry signatures, and the root file system is read-only with dm-verity. This page explains how each stage is verified, which keys the SDK uses by default, how to build with your own keys, and how device locking with eFuses works.
+Core62L images are signed. The boot chain, the FIT images and the RAUC update bundle all carry signatures, and the root file system is read-only with dm-verity. This page explains how each stage is verified, which keys the SDK uses by default, how to build with your own keys, and how device locking with eFuses works. Public images are signed with the public TI `custMpk` development key and are for evaluation only; build with your own keys before you ship.
 
 ## How the boot chain is verified
 
@@ -100,7 +100,7 @@ export RAUC="$PWD/out/rauc/bin/rauc"
 unset BASE BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
 export KEYS=/path/to/som-keys
 export OUT="$HOME/som-build-keys-01"
-export VER=V1.0.0 JOBS=4
+export VER=V1.0.1 JOBS=4
 bash scripts/build-ab.sh
 (cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
 ```
@@ -135,7 +135,7 @@ export KEYS=/path/to/som-keys
 export POLICY=/path/to/security.toml
 export FACTORY_RECORD=/path/to/efuse.bin
 export OUT="$HOME/som-build-lock-01"
-export VER=V1.0.0 JOBS=4
+export VER=V1.0.1 JOBS=4
 bash scripts/build-ab.sh
 ```
 
