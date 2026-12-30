@@ -686,7 +686,7 @@ Check the free space and the mounts with `df -h`. The writable layer is the `ove
 
 ## Factory reset
 
-Use a factory reset to start again with clean user settings and the current firmware. The command requires a healthy eMMC A/B installation with reset support in both the running system and its initramfs. The V1.0.0 release lacks this feature. These steps follow the Core67-EVK V1.0.1-dev1 candidate. The factory reset procedure is pending verification on this board.
+Use a factory reset to clear user settings while keeping the current firmware. [Core67 V1.0.2](https://github.com/inhandnet/Core67/releases/tag/V1.0.2) adds this command to eMMC A/B systems. It requires a healthy active slot and matching reset support in the running system and initramfs. V1.0.0 lacks this feature. The Core67 reset procedure still needs a hardware test.
 
 :::warning
 A confirmed reset reformats `/userdata` at the next boot. You lose your home directory, account and password changes, network settings, SSH host keys, installed packages, Docker data and all other changes in the writable layer. Back up your files off the board and remove any SDFLASH card before you proceed.

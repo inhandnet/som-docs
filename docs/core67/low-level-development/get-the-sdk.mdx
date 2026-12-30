@@ -41,12 +41,12 @@ Changelog generation needs the full Git history, so do not use a shallow clone:
 ```bash
 git clone https://github.com/inhandnet/Core67.git
 cd Core67
-git checkout --detach V1.0.0
+git checkout --detach V1.0.2
 git config --local core.hooksPath .githooks
 git config --local commit.template .github/commit-template.txt
 ```
 
-The checkout puts the repository in a detached HEAD state at the official V1.0.0 release tag.
+The checkout puts the repository in a detached HEAD state at the V1.0.2 release tag.
 
 Run all later commands from the repository root unless stated otherwise.
 

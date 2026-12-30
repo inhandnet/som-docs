@@ -14,9 +14,9 @@ Writing the image erases the whole microSD card. An SDFLASH card also erases the
 
 ## Download the image
 
-Download `Core62L-SDFLASH-V1.0.1-20261225.img.xz` from the [resource download page](/docs/core62l/resource-download/). The checksums are in the `SHA256SUMS` file on the same page. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core62l/resource-download/version-map/). V1.0.1 (2026-12-25) adds exFAT support and fixes an access audit issue.
+Download `Core62L-SDFLASH-V1.0.2-20261230.img.xz` and `SHA256SUMS` from [Resource download](/docs/core62l/resource-download/). Only the SDFLASH image is needed to install from a microSD card. Find the matching SDK and component versions in the [version map](/docs/core62l/resource-download/version-map/).
 
-The download page lists the SDFLASH image and the `SHA256SUMS` file directly. The SD card installation needs only the SDFLASH image. If you need the separate eMMC image `Core62L-BURN-V1.0.1-20261225.img.xz` for other flashing methods, click **Release notes and all assets** on the download page and download it from the Assets of the GitHub V1.0.1 Release. You do not need it for the SD card installation.
+For other installation methods, [Core62L V1.0.2](https://github.com/inhandnet/Core62L/releases/tag/V1.0.2) also provides the separate eMMC image `Core62L-BURN-V1.0.2-20261230.img.xz`. The V1.0.2 installer has not been boot-tested on this board.
 
 The released images are signed with the public development key from the chip maker. Use them for evaluation and development. Before you ship a product, build images with your own signing keys, as described in [Secure boot & signing keys](/docs/core62l/low-level-development/secure-boot/).
 
@@ -26,13 +26,13 @@ The released images are signed with the public development key from the chip mak
 2. Compute the checksum on your computer. On Linux or macOS:
 
 ```bash
-sha256sum Core62L-SDFLASH-V1.0.1-20261225.img.xz
+sha256sum Core62L-SDFLASH-V1.0.2-20261230.img.xz
 ```
 
 On Windows, use PowerShell or the command prompt:
 
 ```bash
-certutil -hashfile Core62L-SDFLASH-V1.0.1-20261225.img.xz SHA256
+certutil -hashfile Core62L-SDFLASH-V1.0.2-20261230.img.xz SHA256
 ```
 
 3. Compare the two values. If they differ, download the image again.
@@ -74,7 +74,7 @@ sudo umount /dev/sdX?*
 3. Write the image:
 
 ```bash
-xz -dc Core62L-SDFLASH-V1.0.1-20261225.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+xz -dc Core62L-SDFLASH-V1.0.2-20261230.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
 sync
 ```
 
@@ -109,7 +109,7 @@ Keep the serial console connected, as described in [First boot](/docs/core62l/ge
 4. Keep the power on until a line with `done:` appears, for example `SDFLASH [92s]: done: V1.0.0 written to the eMMC; remove the SD card to restart`. Writing the 432 MiB image took about 90 seconds on our board, then the board waits for you to remove the card.
 5. Remove the card. The board restarts from the eMMC on its own; the serial console shows `SD card removed; restarting from the eMMC`.
 
-The installation log on this page was recorded while installing V1.0.0. On a V1.0.1 card, the `done:` line names V1.0.1.
+The screenshot and timing above were recorded while installing V1.0.0. Check that the `done:` line names the version you selected.
 
 Do not power off while `SDFLASH ...` messages are still running.
 
@@ -138,7 +138,7 @@ SOM_BUILD_TIME=2026-12-23T03:25:49Z
 SOM_LAYOUT=ab1
 ```
 
-This output was recorded after installing V1.0.0. A V1.0.1 installation reports `SOM_VERSION=V1.0.1`.
+This output was recorded after installing V1.0.0. For the image above, check for `SOM_VERSION=V1.0.2`.
 
 Then check that the board booted from the eMMC with slot A active:
 

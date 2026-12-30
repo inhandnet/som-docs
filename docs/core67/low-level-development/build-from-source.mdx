@@ -19,7 +19,7 @@ export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 export RAUC="$PWD/out/rauc/bin/rauc"
 unset BASE KEYS BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
 export OUT="$HOME/som-build-01"
-export VER=V1.0.0 JOBS=4
+export VER=V1.0.2 JOBS=4
 bash scripts/build-ab.sh
 (cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
 ```

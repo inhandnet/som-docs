@@ -9,7 +9,7 @@ sidebar_position: 17
 Core62L uses signed A/B updates with RAUC. An update bundle is written to the inactive slot while the system keeps running. After a reboot, the new slot becomes active; if it fails to start, the board returns to the previous slot automatically.
 
 :::note
-This procedure has not been tested on a board for this release. The steps follow the update scripts in the SDK.
+The V1.0.2 update procedure follows the SDK scripts. The public V1.0.2 image has not been tested on a Core62L board.
 :::
 
 ## Before you start
@@ -27,16 +27,16 @@ SOM_BUILD_TIME=2026-12-23T03:25:49Z
 SOM_LAYOUT=ab1
 ```
 
-2. Get the update bundle for Core62L, named `Core62L-<version>.raucb`, for example `Core62L-V1.0.1.raucb`. Download it together with the matching `SHA256SUMS` file and check the bundle against it.
+2. On your computer, download `Core62L-V1.0.2.raucb` and `SHA256SUMS` from [Core62L V1.0.2](https://github.com/inhandnet/Core62L/releases/tag/V1.0.2). Check the bundle against the matching checksum before you copy it.
 3. Copy the bundle to the board:
 
 ```bash
-scp Core62L-V1.0.1.raucb debian@BOARD_IP:/tmp/
+scp Core62L-V1.0.2.raucb debian@BOARD_IP:/tmp/
 ```
 
-4. Make sure the board has stable power during the update and the following reboot.
+4. Keep power connected throughout the update and restart. The V1.0.2 bundle includes shared loader `1.0.14` for OP-TEE. The board installs the loader only if its version is higher than the installed one. Use the same signing chain as the installed firmware.
 
-The update writes only to the inactive slot, so the running system is not modified while `rauc install` runs.
+RAUC writes the new system to the inactive slot. Both slots share the loader, which can change during the update.
 
 :::note
 The slot status shown on this page comes from a board running V1.0.0 before its first update. RAUC checks the signature, the product and the version of every bundle with either command below.
@@ -45,13 +45,13 @@ The slot status shown on this page comes from a board running V1.0.0 before its 
 ## Install an update
 
 ```bash device
-sudo rauc install /tmp/Core62L-V1.0.1.raucb
+sudo rauc install /tmp/Core62L-V1.0.2.raucb
 sudo reboot
 ```
 
 `rauc install` writes the bundle to the inactive slot and reports its result. The new version starts only after the reboot.
 
-Alternatively, run `sudo somctl update /tmp/Core62L-V1.0.1.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
+Alternatively, run `sudo somctl update /tmp/Core62L-V1.0.2.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
 
 ## Check the active version
 
@@ -94,7 +94,7 @@ The new slot is confirmed only when first-boot setup is complete, the mounts wor
 sudo somctl status
 ```
 
-If the new image includes `tee-key`, [check OP-TEE access after the update](/docs/core62l/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
+For `tee-key` on V1.0.2, [check OP-TEE access after the update](/docs/core62l/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
 
 ## Rollback
 
@@ -102,7 +102,7 @@ Rollback is automatic. If the new slot cannot be confirmed, the next boot return
 
 The shared loader and the user data are not rolled back. Which data an update keeps is listed in [Where data is kept](/docs/core62l/system-configuration/storage-and-boot/#where-data-is-kept).
 
-To erase `/userdata` while keeping the current firmware on a supported image, see [Factory reset](/docs/core62l/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
+To erase `/userdata` while keeping the V1.0.2 firmware, see [Factory reset](/docs/core62l/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
 
 ## If the update is rejected
 

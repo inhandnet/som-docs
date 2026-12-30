@@ -8,7 +8,7 @@ sidebar_position: 55
 
 Every Core67 boot image is signed, and each stage is checked before the next one starts. This page explains the boot chain, the keys, how to build with your own keys and what locking the device means. Support for signed boot images does not mean that a device is locked; these are two separate states, and this page covers both.
 
-The released V1.0.0 images are signed with the public TI `custMpk` development key. They are for development and evaluation only; build with your own production keys before you ship.
+The released V1.0.2 images are signed with the public TI `custMpk` development key. They are for development and evaluation only; build with your own production keys before you ship.
 
 ## How the boot chain is verified
 
@@ -81,7 +81,7 @@ Set `KEYS` to your key directory, check it, and run a full build with a new `OUT
 ```bash
 export KEYS="$HOME/som-keys"
 export OUT="$HOME/som-build-01"
-export VER=V1.0.0 JOBS=4
+export VER=V1.0.2 JOBS=4
 python3 -IB scripts/sdk-security.py check --keys "$KEYS"
 bash scripts/build-ab.sh
 (cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
@@ -97,7 +97,7 @@ A board that runs the factory firmware rejects your installer card and your upda
 Locking a device is irreversible and cannot be undone. Validate every step on dedicated sample boards before you go near a production board.
 :::
 
-In SDK V1.0.0, factory provisioning is **not available** for the AM6734 yet. This has these consequences:
+In SDK V1.0.2, factory provisioning is **not available** for the AM6734 yet. This has these consequences:
 
 - The build refuses to enable provisioning in this release. The `[provision] enabled` setting in `security.toml` stays `false`.
 - In a standard build, the fuse-related U-Boot options (`CONFIG_SOM_PROVISION`, `CONFIG_CMD_FUSE`, `CONFIG_K3_FUSE`) are not enabled; the build exits with an error if provisioning code appears in a standard build.

@@ -119,7 +119,7 @@ The root file system is read-only; the writable layer is backed by the `userdata
 Use a private key from a Linux application without passing the private key bytes to the application. In a mutual TLS connection the board checks the server, sends its own device certificate and asks OP-TEE to sign the handshake.
 
 :::note
-The device key tests ran on a Core67-EVM with the eMMC A/B development candidate `V1.0.1-dev1` with loader `2025.01-core67-1.0.1`. The V1.0.0 release includes OP-TEE 4.7 but lacks the `tee-key` command and these example scripts. The candidate uses the public TI development signing key. Use it only on an unlocked HS-FS board with test credentials.
+Use the eMMC A/B firmware and SDK from [Core67 V1.0.2](https://github.com/inhandnet/Core67/releases/tag/V1.0.2). V1.0.0 includes OP-TEE 4.7 but lacks `tee-key` and the example scripts. The device key tests below ran on a Core67-EVM with the V1.0.1-dev1 development image. Use test credentials on an unlocked HS-FS board. The release uses the public TI development signing key.
 :::
 
 | Input to the application | Purpose |
@@ -142,12 +142,12 @@ id -nG
 getent group tee
 ```
 
-Check the running firmware and loader against the candidate above. The loader contains BL32 and its PKCS#11 trusted application. Upgrading from V1.0.0 requires a full build with the same signing chain and a higher loader version. See [System updates](/docs/core67/system-configuration/system-updates/#what-is-kept).
+For V1.0.2, check for `SOM_VERSION=V1.0.2` and `2025.01-core67-1.0.1`. The shared loader includes OP-TEE and its PKCS#11 trusted application. When upgrading from V1.0.0, use the full bundle with the same signing chain. See [System updates](/docs/core67/system-configuration/system-updates/).
 
 On a fresh installation the first account joins the `tee` group. An over-the-air (OTA) update can preserve an older `/etc/group`. On a Core67-EVK updated from V1.0.0 to V1.0.1-dev1, slot B was confirmed but `debian` was still outside the `tee` group. Check both results after updating. `getent group tee` checks that the group exists. `id -nG` lists the groups in the current session.
 
 :::warning
-Root and members of `tee` can use stored private keys to sign and authenticate as the device. Grant access only to approved accounts.
+Root and members of `tee` can sign as the device, replace certificates and delete keys. Grant access only to approved accounts.
 :::
 
 If `getent` finds no group, stop and check the image and `systemctl status tee-supplicant` on the board. If the group exists but `debian` lacks membership, an administrator on the board may run `sudo usermod -aG tee debian` **only if this account is authorized to use the device identity**.

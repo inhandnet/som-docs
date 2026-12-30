@@ -120,7 +120,7 @@ Audit events are written to the journal and to `/audit/som.log`. The log rotates
 | Item | Variable | Effect |
 | --- | --- | --- |
 | Firmware version | `VER` | Shown in the image file name, in `/etc/som-release` and in `sudo somctl status` |
-| Loader version | `LOADER_VERSION` | Sets the U-Boot suffix, for example `2025.01-core67-1.0.0`. Defaults to `1.0.0`. |
+| Loader version | `LOADER_VERSION` | Sets the U-Boot suffix, for example `2025.01-core67-1.0.1`. The V1.0.2 SDK defaults to `1.0.1`. |
 
 Local test builds can add a `-devN` suffix, for example `VER=V1.0.0-dev1`. Without `KEYS`, the build accepts only plain `VX.Y.Z` and `VX.Y.Z-devN` versions; a custom version suffix needs your own signing keys. Confirm the version after installing:
 

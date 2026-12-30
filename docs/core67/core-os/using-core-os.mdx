@@ -110,7 +110,7 @@ The `debian` user can read logs and use serial ports, GPIO, I2C and SPI devices 
 | `sudo somctl update FILE` | Installs a `.raucb` update bundle and logs the result to the audit log |
 | `sudo somctl factory-reset --help` | Check whether [factory reset](/docs/core67/system-configuration/storage-and-boot/#factory-reset) is available without requesting one. A confirmed reset erases `/userdata`. |
 
-On images with `tee-key`, see [Device keys in OP-TEE](/docs/core67/application-development/build-applications/#device-keys-in-op-tee) to store a private key and device certificate. V1.0.0 includes neither `tee-key` nor the factory reset command.
+The eMMC A/B firmware in [Core67 V1.0.2](https://github.com/inhandnet/Core67/releases/tag/V1.0.2) adds `tee-key` and `somctl factory-reset`. Both commands are absent from V1.0.0. See [device keys in OP-TEE](/docs/core67/application-development/build-applications/#device-keys-in-op-tee) for key storage and certificate renewal.
 
 ## Manage services and logs
 
