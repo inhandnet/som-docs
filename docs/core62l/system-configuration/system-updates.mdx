@@ -94,11 +94,15 @@ The new slot is confirmed only when first-boot setup is complete, the mounts wor
 sudo somctl status
 ```
 
+If the new image includes `tee-key`, [check OP-TEE access after the update](/docs/core62l/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
+
 ## Rollback
 
 Rollback is automatic. If the new slot cannot be confirmed, the next boot returns to the previous slot after three unconfirmed attempts. No manual command is needed.
 
 The shared loader and the user data are not rolled back. Which data an update keeps is listed in [Where data is kept](/docs/core62l/system-configuration/storage-and-boot/#where-data-is-kept).
+
+To erase `/userdata` while keeping the current firmware on a supported image, see [Factory reset](/docs/core62l/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
 
 ## If the update is rejected
 

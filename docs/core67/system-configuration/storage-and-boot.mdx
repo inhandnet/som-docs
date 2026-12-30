@@ -1,6 +1,6 @@
 ---
 title: "Storage & boot"
-description: "Boot sequence, full boot log, eMMC partition layout, where data is kept, and booting from an SD card installer."
+description: "Boot sequence, full boot log, eMMC partition layout, where data is kept, factory reset and booting from an SD card installer."
 sidebar_position: 15
 ---
 
@@ -683,6 +683,39 @@ The root file system is read-only. Your writes go to a writable layer on top of 
 | Root file system | Read-only EROFS, protected by dm-verity. Changed only by a system update. |
 
 Check the free space and the mounts with `df -h`. The writable layer is the `overlay` mount on `/`, backed by `/dev/mmcblk0p8`. On the measured device, `/userdata` is 6.2G with 5.9G available on a fresh system.
+
+## Factory reset
+
+Use a factory reset to start again with clean user settings and the current firmware. The command requires a healthy eMMC A/B installation with reset support in both the running system and its initramfs. The V1.0.0 release lacks this feature. These steps follow the Core67-EVK V1.0.1-dev1 candidate. The factory reset procedure is pending verification on this board.
+
+:::warning
+A confirmed reset reformats `/userdata` at the next boot. You lose your home directory, account and password changes, network settings, SSH host keys, installed packages, Docker data and all other changes in the writable layer. Back up your files off the board and remove any SDFLASH card before you proceed.
+:::
+
+Both firmware slots, `/audit` and `/persist` are kept. This includes [device keys in OP-TEE](/docs/core67/application-development/build-applications/#device-keys-in-op-tee). Back up the key reference files, CA certificates and application settings separately if you store them in the writable layer. A factory reset does not securely erase the board.
+
+The first account created after the reset joins the `tee` group and can still use the keys in `/persist/tee` to sign. Before you retire or transfer the board, revoke its device credentials on the service and follow your key retirement procedure for the retained keys.
+
+On the board, sign in as `debian` with administrator access. The following checks do not request a reset.
+
+```bash device
+sudo somctl factory-reset --help
+sudo somctl status
+```
+
+Finish first-boot setup and wait until [the active slot is confirmed](/docs/core67/system-configuration/system-updates/#check-the-active-version) and no update or other operation is pending. Have a trusted serial console or a direct network connection ready for first login.
+
+**Only after backing up**, run `sudo somctl factory-reset` on the board as `debian`. Press Enter at the confirmation prompt to cancel. Enter `y` to confirm and reboot immediately. Keep power connected. Before mounting `/userdata`, the initramfs checks the slot and file system identity and processes the one-time request.
+
+Follow [First boot](/docs/core67/getting-started/first-boot/#set-the-first-password) on a trusted connection. A valid `sysconfig.txt` can be applied again if present. It is usually gone, so sign in as `debian` and change the initial password. Verify the new SSH host key fingerprint on the serial console before reconnecting.
+
+On the board as the administrator, check the audit log for **this boot**.
+
+```bash device
+sudo somctl audit
+```
+
+Look for `factory-reset result=done`. A request alone does not confirm a reset. The result `cancelled` means the request was withdrawn. If startup fails or the result is `failed`, check the partitions and audit log. Before writing new data, verify that `/persist` is mounted and `/persist/.som-factory-reset` is absent. A pending request can still erase data at the next boot.
 
 ## Boot from another device
 
