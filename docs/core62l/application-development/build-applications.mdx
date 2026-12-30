@@ -103,7 +103,7 @@ A Linux application can use a private key on Core62L without reading its bytes. 
 | OP-TEE | Signs the TLS handshake inside the trusted execution environment. Linux receives the signature. |
 
 :::note
-The board results below come from a Core62L-EVM running the V1.0.2-dev17 development image. V1.0.1 does not include `tee-key` or the example scripts. Use an eMMC A/B image with OP-TEE key support and the matching SDK. The standalone SD image lacks this support.
+Use the eMMC A/B firmware and SDK from [Core62L V1.0.2](https://github.com/inhandnet/Core62L/releases/tag/V1.0.2). V1.0.1 lacks `tee-key` and the example scripts. The standalone SD image lacks this support. The board results below were recorded on a Core62L-EVM running V1.0.2-dev17.
 :::
 
 ### Check the board
@@ -121,7 +121,7 @@ getent group tee
 On a fresh installation the first account joins the `tee` group. An over-the-air (OTA) update can preserve an older `/etc/group`. Check both results after updating. `getent group tee` checks that the group exists. `id -nG` lists the groups in the current session.
 
 :::warning
-Root and members of `tee` can use stored private keys to sign and authenticate as the device. Grant access only to approved accounts.
+Root and members of `tee` can sign as the device, replace certificates and delete keys. Grant access only to approved accounts.
 :::
 
 If `getent` finds no group, stop and check the image and `systemctl status tee-supplicant` on the board. If the group exists but `debian` lacks membership, an administrator on the board may run `sudo usermod -aG tee debian` **only if this account is authorized to use the device identity**.

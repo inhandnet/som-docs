@@ -100,7 +100,7 @@ export RAUC="$PWD/out/rauc/bin/rauc"
 unset BASE BUILD_DIR FACTORY_RECORD POLICY SDFLASH_LEGACY_PREFIX LOADER_VERSION
 export KEYS=/path/to/som-keys
 export OUT="$HOME/som-build-keys-01"
-export VER=V1.0.1 JOBS=4
+export VER=V1.0.2 JOBS=4
 bash scripts/build-ab.sh
 (cd "$OUT/build/package/images" && sha256sum -c SHA256SUMS)
 ```
@@ -135,7 +135,7 @@ export KEYS=/path/to/som-keys
 export POLICY=/path/to/security.toml
 export FACTORY_RECORD=/path/to/efuse.bin
 export OUT="$HOME/som-build-lock-01"
-export VER=V1.0.1 JOBS=4
+export VER=V1.0.2 JOBS=4
 bash scripts/build-ab.sh
 ```
 

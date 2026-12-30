@@ -113,11 +113,11 @@ sudo somctl security
 
 ## Set the version
 
-`VER` sets the firmware version, for example `V1.0.0`. `LOADER_VERSION` sets the U-Boot version suffix and defaults to `1.0.0`. Local test builds can add a `-devN` suffix, for example `V1.0.1-dev1`.
+`VER` sets the firmware version, for example `V1.0.0`. `LOADER_VERSION` sets the U-Boot version suffix and defaults to `1.0.14`. Local test builds can add a `-devN` suffix, for example `V1.0.1-dev1`.
 
 A suffix marks a pre-release that is older than the release itself: the update policy treats `V1.0.0-dev1` as older than `V1.0.0` and rejects it on a board that runs `V1.0.0`. Use a higher base version for test builds, for example `V1.0.1-dev1`.
 
-If you change U-Boot or TF-A, raise `LOADER_VERSION` as well. The loader on the board is only replaced when the update bundle has a higher `LOADER_VERSION`; with the same value, the update leaves the old loader in place.
+If you change U-Boot, TF-A or OP-TEE, raise `LOADER_VERSION` as well. The loader on the board is only replaced when the update bundle has a higher `LOADER_VERSION`; with the same value, the update leaves the old loader in place.
 
 1. Set `VER` (and `LOADER_VERSION` if needed) in the environment of a full build.
 2. Rebuild fully with a new `OUT`.
@@ -135,7 +135,7 @@ SOM_LAYOUT=ab1
 ```
 
 :::note
-The output above is a historical example from an earlier build. The current release is V1.0.1. A board reports the version from `VER` that it was built with.
+The output above is a historical example from an earlier build. The current release is V1.0.2. A board reports the version from `VER` that it was built with.
 :::
 
 The U-Boot version also appears in the first lines on the serial console, for example `U-Boot 2026.01-core62l-1.0.0`.

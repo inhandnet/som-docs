@@ -14,7 +14,9 @@ Writing the image erases the whole microSD card. An SDFLASH card also erases the
 
 ## Download the image
 
-Download `Core67-SDFLASH-V1.0.0-20261225.img.xz` from the [resource download page](/docs/core67/resource-download/). The SD card installation needs only this file. The checksums are in the `SHA256SUMS` file on the same page, and the release notes on [GitHub](https://github.com/inhandnet/Core67/releases) list them as well. Which firmware, SDK and image versions belong together is on the [Version map page](/docs/core67/resource-download/version-map/). If you also need the plain eMMC image `Core67-BURN-V1.0.0-20261225.img.xz`, click **Release notes and all assets** on the resource download page and download it from the Assets section of the GitHub V1.0.0 release.
+Download `Core67-SDFLASH-V1.0.2-20261230.img.xz` and `SHA256SUMS` from [Resource download](/docs/core67/resource-download/). Only the SDFLASH image is needed to install from a microSD card. Find the matching SDK and component versions in the [version map](/docs/core67/resource-download/version-map/).
+
+For other installation methods, [Core67 V1.0.2](https://github.com/inhandnet/Core67/releases/tag/V1.0.2) also provides the separate eMMC image `Core67-BURN-V1.0.2-20261230.img.xz`. The V1.0.2 installer has not been boot-tested on this board.
 
 The released images are signed with the public TI `custMpk` development key. Use them for evaluation and development. Before you ship a product, build images with your own signing keys, as described in [Secure boot & signing keys](/docs/core67/low-level-development/secure-boot/).
 
@@ -24,13 +26,13 @@ The released images are signed with the public TI `custMpk` development key. Use
 2. Compute the checksum on your computer. On Linux or macOS:
 
 ```bash
-sha256sum Core67-SDFLASH-V1.0.0-20261225.img.xz
+sha256sum Core67-SDFLASH-V1.0.2-20261230.img.xz
 ```
 
 On Windows, use PowerShell or the command prompt:
 
 ```bash
-certutil -hashfile Core67-SDFLASH-V1.0.0-20261225.img.xz SHA256
+certutil -hashfile Core67-SDFLASH-V1.0.2-20261230.img.xz SHA256
 ```
 
 3. Compare the two values. If they differ, download the image again.
@@ -72,7 +74,7 @@ sudo umount /dev/sdX?*
 3. Write the image:
 
 ```bash
-xz -dc Core67-SDFLASH-V1.0.0-20261225.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+xz -dc Core67-SDFLASH-V1.0.2-20261230.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
 sync
 ```
 
@@ -100,7 +102,7 @@ Keep the serial console connected, as described in [First boot](/docs/core67/get
 | The eMMC is empty | The boot ROM starts the SD card in its backup boot mode. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)`, `startup: SDFLASH card; starting the flasher` |
 | You force the SD boot | Needed when the loader in the eMMC does not check the SD card. Short the boot points as described in the hardware instructions for your board revision, and release them again before the board returns to normal boot. The serial console shows the same SD boot lines as with an empty eMMC. | `Trying to boot from MMC2`, `startup: boot medium SD card (mmc1)` |
 
-The serial console then shows the installer at work:
+The following console log and timing were recorded with the V1.0.0 installer. Check that the `done:` line names the version you selected.
 
 ```text output
 SDFLASH [1s]: V1.0.0: started; feeding the watchdog
@@ -166,7 +168,7 @@ Check the installed version:
 cat /etc/som-release
 ```
 
-After this installation the file lists `SOM_VERSION=V1.0.0`, the build time and `SOM_LAYOUT=ab1`.
+For the image above, check for `SOM_VERSION=V1.0.2`, the build time and `SOM_LAYOUT=ab1`.
 
 Then check that the board runs slot A of the A/B layout:
 

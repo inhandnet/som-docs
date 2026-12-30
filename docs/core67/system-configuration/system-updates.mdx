@@ -9,7 +9,7 @@ sidebar_position: 17
 Core67 uses signed A/B updates with RAUC. An update bundle is written to the inactive slot while the system keeps running. After a reboot, the new slot becomes active; if it fails to start, the board returns to the previous slot automatically.
 
 :::note
-The release board test for V1.0.0 passed an A/B update and a rollback on a board.
+A Core67-EVK updated from V1.0.1-dev1 in slot B to the V1.0.2 candidate in slot A. The board confirmed slot A, retained the OP-TEE key and completed ten mutual TLS connections after certificate renewal. This test used the OTA bundle built from the release commit. The SDFLASH installer still needs a board test.
 :::
 
 ## Before you start
@@ -22,27 +22,27 @@ cat /etc/som-release
 
 The file shows the product, the version in `SOM_VERSION` and the build time in `SOM_BUILD_TIME`. Compare the version with the [version map](/docs/core67/resource-download/version-map/) to identify your release.
 
-2. Get the update bundle for Core67, named `Core67-<version>.raucb`, for example `Core67-V1.0.0.raucb`. Download it together with the matching `SHA256SUMS` file and check the bundle against it.
+2. On your computer, download `Core67-V1.0.2.raucb` and `SHA256SUMS` from [Core67 V1.0.2](https://github.com/inhandnet/Core67/releases/tag/V1.0.2). Check the bundle against the matching checksum before you copy it.
 3. Copy the bundle to the board. Replace `BOARD_IP` with the address of the board; find it with `ip -br address` on the board:
 
 ```bash
-scp Core67-V1.0.0.raucb debian@BOARD_IP:/tmp/
+scp Core67-V1.0.2.raucb debian@BOARD_IP:/tmp/
 ```
 
-4. Make sure the board has stable power during the update and the following reboot.
+4. Keep power connected throughout the update and restart. The V1.0.2 bundle includes shared loader `1.0.1` for OP-TEE. The board installs the loader only if its version is higher than the installed one. Use the same signing chain as the installed firmware.
 
 The update writes only to the inactive slot, so the running system is not modified while `rauc install` runs. RAUC checks the signature, the product and the version of every bundle with either command below.
 
 ## Install an update
 
 ```bash device
-sudo rauc install /tmp/Core67-V1.0.0.raucb
+sudo rauc install /tmp/Core67-V1.0.2.raucb
 sudo reboot
 ```
 
 `rauc install` writes the bundle to the inactive slot and reports its result. The new version starts only after the reboot.
 
-Alternatively, run `sudo somctl update /tmp/Core67-V1.0.0.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
+Alternatively, run `sudo somctl update /tmp/Core67-V1.0.2.raucb`. It does the same as `rauc install` and also adds the result to the audit log.
 
 ## Check the active version
 
@@ -86,7 +86,7 @@ The new slot is confirmed only when setup is complete, the mounts work and dm-ve
 
 `sudo somctl status` shows the firmware version and the RAUC status together.
 
-If the new image includes `tee-key`, [check OP-TEE access after the update](/docs/core67/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
+For `tee-key` on V1.0.2, [check OP-TEE access after the update](/docs/core67/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
 
 ## Rollback
 
@@ -104,7 +104,7 @@ The shared loader and the user data are not rolled back. Which data an update ke
 | Root file system of the inactive slot | Replaced by the bundle |
 | Shared loader (`loader` partition) | Replaced only when the bundle has a higher `LOADER_VERSION` |
 
-To erase `/userdata` while keeping the current firmware on a supported image, see [Factory reset](/docs/core67/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
+To erase `/userdata` while keeping the V1.0.2 firmware, see [Factory reset](/docs/core67/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
 
 ## If the update is rejected
 

@@ -569,7 +569,7 @@ df -h / /userdata /persist /audit
 
 ## Factory reset
 
-Use a factory reset to start again with clean user settings and the current firmware. The command requires a healthy eMMC A/B installation with reset support in both the running system and its initramfs. V1.0.1 lacks this feature.
+Use a factory reset to clear user settings while keeping the current firmware. [Core62L V1.0.2](https://github.com/inhandnet/Core62L/releases/tag/V1.0.2) adds this command to eMMC A/B systems. It requires a healthy active slot and matching reset support in the running system and initramfs. V1.0.1 lacks this feature.
 
 :::warning
 A confirmed reset reformats `/userdata` at the next boot. You lose your home directory, account and password changes, network settings, SSH host keys, installed packages, Docker data and all other changes in the writable layer. Back up your files off the board and remove any SDFLASH card before you proceed.
