@@ -1,6 +1,6 @@
 ---
 title: "Storage & boot"
-description: "Boot sequence, full boot log, eMMC partition layout, where data is kept, and booting from an SD card installer."
+description: "Boot sequence, full boot log, eMMC partition layout, where data is kept, factory reset and booting from an SD card installer."
 sidebar_position: 15
 ---
 
@@ -566,6 +566,41 @@ Check the free space with `df -h`:
 ```bash device
 df -h / /userdata /persist /audit
 ```
+
+## Factory reset
+
+Use a factory reset to start again with clean user settings and the current firmware. The command requires a healthy eMMC A/B installation with reset support in both the running system and its initramfs. V1.0.1 lacks this feature.
+
+:::warning
+A confirmed reset reformats `/userdata` at the next boot. You lose your home directory, account and password changes, network settings, SSH host keys, installed packages, Docker data and all other changes in the writable layer. Back up your files off the board and remove any SDFLASH card before you proceed.
+:::
+
+Both firmware slots, `/audit` and `/persist` are kept. This includes [device keys in OP-TEE](/docs/core62l/application-development/build-applications/#device-keys-in-op-tee). Back up the key reference files, CA certificates and application settings separately if you store them in the writable layer. A factory reset does not securely erase the board.
+
+The first account created after the reset joins the `tee` group and can still use the keys in `/persist/tee` to sign. Before you retire or transfer the board, revoke its device credentials on the service and follow your key retirement procedure for the retained keys.
+
+On the board, sign in as `debian` with administrator access. The following checks do not request a reset.
+
+```bash device
+sudo somctl factory-reset --help
+sudo somctl status
+```
+
+Finish first-boot setup and wait until [the active slot is confirmed](/docs/core62l/system-configuration/system-updates/#check-the-active-version) and no update or other operation is pending. Have a trusted serial console or a direct network connection ready for first login.
+
+**Only after backing up**, run `sudo somctl factory-reset` on the board as `debian`. Press Enter at the confirmation prompt to cancel. Enter `y` to confirm and reboot immediately. Keep power connected. Before mounting `/userdata`, the initramfs checks the slot and file system identity and processes the one-time request.
+
+Follow [First boot](/docs/core62l/getting-started/first-boot/#set-the-first-password) on a trusted connection. A valid `sysconfig.txt` can be applied again if present. It is usually gone, so sign in as `debian` and change the initial password. Verify the new SSH host key fingerprint on the serial console before reconnecting.
+
+On the board as the administrator, check the audit log for **this boot**.
+
+```bash device
+sudo somctl audit
+```
+
+Look for `factory-reset result=done`. A request alone does not confirm a reset. The result `cancelled` means the request was withdrawn. If startup fails or the result is `failed`, check the partitions and audit log. Before writing new data, verify that `/persist` is mounted and `/persist/.som-factory-reset` is absent. A pending request can still erase data at the next boot.
+
+One reset on a Core62L-EVM running V1.0.2-dev16 removed the test files on `/userdata`. The saved OP-TEE objects matched their earlier checksums and the existing key still signed successfully.
 
 ## Boot from another device
 

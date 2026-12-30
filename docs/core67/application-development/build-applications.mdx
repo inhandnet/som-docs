@@ -1,12 +1,14 @@
 ---
 title: "Build applications"
-description: "Build Python on the board, cross-compile C and C++, copy, debug and run as a service."
+description: "Build, deploy and debug applications on Core67. Use OP-TEE to authenticate a device with mutual TLS and renew its certificate."
 sidebar_position: 26
 ---
 
 # Build applications
 
 Build Python applications directly on the board. Build C and C++ applications on your computer with the cross-compiler and copy them over.
+
+For a client that authenticates the board to a server, see [Device keys in OP-TEE](#device-keys-in-op-tee).
 
 ## Build on the board
 
@@ -111,6 +113,175 @@ systemctl status myapp.service --no-pager
 `systemctl --failed --no-pager` lists any unit that failed at boot.
 
 The root file system is read-only; the writable layer is backed by the `userdata` partition, so the files you add stay across reboots. Keep your own files there and do not overwrite system files; see [Storage & boot](/docs/core67/system-configuration/storage-and-boot/).
+
+## Device keys in OP-TEE
+
+Use a private key from a Linux application without passing the private key bytes to the application. In a mutual TLS connection the board checks the server, sends its own device certificate and asks OP-TEE to sign the handshake.
+
+:::note
+The device key tests ran on a Core67-EVM with the eMMC A/B development candidate `V1.0.1-dev1` with loader `2025.01-core67-1.0.1`. The V1.0.0 release includes OP-TEE 4.7 but lacks the `tee-key` command and these example scripts. The candidate uses the public TI development signing key. Use it only on an unlocked HS-FS board with test credentials.
+:::
+
+| Input to the application | Purpose |
+| --- | --- |
+| `ca.crt` | Trust the CA that signed the test server certificate and let curl check the server address. |
+| Device certificate URI | Read the public device certificate from the `device` token with OpenSSL 3. Pass it to curl on standard input. |
+| `client-01.pem` | Refer to the key named `client-01`. The system OpenSSL provider uses PKCS#11 to request a signature from OP-TEE. |
+
+OP-TEE requests device key material through TI-SCI to protect the objects under `/persist/tee`. This configuration does not use RPMB and cannot prevent rollback to older encrypted data. Keep a copy of the reference file for the application. It cannot restore the private key on another module.
+
+### Check the board
+
+Complete [First boot](/docs/core67/getting-started/first-boot/) on a trusted test network. Check [the clock](/docs/core67/core-os/using-core-os/#set-the-time-and-time-zone). Replace `BOARD_IP` with the board's IPv4 address and `SERVER_IP` with the computer's IPv4 address. On the board, sign in as `debian`.
+
+```bash device
+grep '^SOM_VERSION=' /etc/som-release
+tr -d '\0' < /proc/device-tree/chosen/u-boot,version
+echo
+id -nG
+getent group tee
+```
+
+Check the running firmware and loader against the candidate above. The loader contains BL32 and its PKCS#11 trusted application. Upgrading from V1.0.0 requires a full build with the same signing chain and a higher loader version. See [System updates](/docs/core67/system-configuration/system-updates/#what-is-kept).
+
+On a fresh installation the first account joins the `tee` group. An over-the-air (OTA) update can preserve an older `/etc/group`. On a Core67-EVK updated from V1.0.0 to V1.0.1-dev1, slot B was confirmed but `debian` was still outside the `tee` group. Check both results after updating. `getent group tee` checks that the group exists. `id -nG` lists the groups in the current session.
+
+:::warning
+Root and members of `tee` can use stored private keys to sign and authenticate as the device. Grant access only to approved accounts.
+:::
+
+If `getent` finds no group, stop and check the image and `systemctl status tee-supplicant` on the board. If the group exists but `debian` lacks membership, an administrator on the board may run `sudo usermod -aG tee debian` **only if this account is authorized to use the device identity**.
+
+Log out completely and sign back in as `debian` after any membership change. On the board, check again before sending a key.
+
+```bash device
+id -nG
+getent group tee
+```
+
+Continue only when `tee` appears in the current session. In the same terminal, check the service and key list.
+
+```bash device
+tee-key status
+tee-key list
+```
+
+Look for `tee-supplicant: active`. The first `tee-key list` initializes the token if necessary. Choose an unused key name. If `client-01` already exists, change it throughout this example, including the URI and reference file name.
+
+### Start a test server
+
+Copy `test-server.sh`, `test-server.bat` and `update-cert.sh` from `filesystem/tee-examples/` in the matching Core67 SDK into a new private directory on the computer. Keep LF line endings in the Linux scripts. Use a separate directory and test identity for each board. Open two terminals there as a regular user. Install OpenSSL 3 and OpenSSH. Allow the board to reach TCP port 8443 on the test network.
+
+In the first computer terminal choose one command. On Linux, use Bash.
+
+```bash
+bash test-server.sh SERVER_IP
+```
+
+On Windows, install Git for Windows and use Command Prompt (`cmd.exe`).
+
+```text
+test-server.bat SERVER_IP
+```
+
+Leave the script running when it prints `Waiting for the device`. It creates a test certificate authority (CA), server credentials and a device identity under `certs`. Restart it in the same directory to retain the test CA. Keep `ca.key` and `server.key` on the computer.
+
+### Import the key and certificate
+
+On the board as `debian`, create private directories for the application files and the temporary key. Stop if either directory exists.
+
+```bash device
+mkdir -m 700 ~/tee-demo /dev/shm/tee-demo && cd ~/tee-demo
+```
+
+In the second computer terminal as your regular user, verify the SSH host fingerprint and copy the test files. Run one command at a time and stop on error.
+
+```bash
+scp certs/device.key debian@BOARD_IP:/dev/shm/tee-demo/
+scp certs/device.crt certs/ca.crt debian@BOARD_IP:tee-demo/
+```
+
+On the board as `debian` in `~/tee-demo`, import the private key, remove the readable copy from memory-backed storage, verify the key matches the certificate and store the device certificate.
+
+```bash device
+tee-key import client-01 /dev/shm/tee-demo/device.key &&
+shred -u /dev/shm/tee-demo/device.key &&
+tee-key test client-01 device.crt &&
+tee-key cert client-01 device.crt &&
+tee-key list
+```
+
+Look for `certificate` at the end of the `client-01` row. The application uses the generated reference `client-01.pem`. The computer still holds the test key. If import fails, remove the temporary copy from the board when you stop troubleshooting. If the key already exists, check the identity and repeat only the `test` and `cert` steps. `tee-key cert` replaces the existing certificate without checking the key pair itself.
+
+### Connect with mutual TLS
+
+On the board as `debian` in `~/tee-demo`, read the subject, serial number and expiry date of the stored certificate. Keep the URI in quotes. If an upgrade left an older OpenSSL configuration active, run `export OPENSSL_CONF=/etc/ssl/openssl-tee.cnf` in this terminal first.
+
+```bash device
+openssl x509 -in 'pkcs11:token=device;object=client-01;type=cert' -noout -subject -serial -enddate
+```
+
+The curl build needs a file for the certificate. In the same board terminal, send the certificate through a pipe and give curl the private key reference separately.
+
+```bash device
+openssl x509 -in 'pkcs11:token=device;object=client-01;type=cert' |
+  curl -sS --cacert ca.crt --cert /dev/stdin --key client-01.pem \
+    -o /dev/null -w '%{http_code}\n' https://SERVER_IP:8443/
+```
+
+The Core67-EVM returned HTTP `200`. The image below reproduces the commands and output from the board's `bash -ev` log. The test used its own key labels and a `SERVER` variable containing the computer address and port 18467. The example above uses `client-01` and the SDK script's default port 8443.
+
+![Core67-EVM V1.0.1-dev1 terminal log showing an imported key, an on-board key, a certificate match and HTTP 200](/img/core67/op-tee-terminal.png)
+
+To check that the server requires a device certificate, make another request in the same board terminal without client credentials.
+
+```bash device
+curl -sS --cacert ca.crt -o /dev/null -w '%{http_code}\n' https://SERVER_IP:8443/
+```
+
+The server should reject this handshake with `certificate required`. If the first request also fails, check the clock, the address used to start the server, the CA file and the key label. Keep server verification enabled.
+
+### Renew the certificate
+
+On the board as `debian` in `~/tee-demo`, request a new certificate for the same private key.
+
+```bash device
+tee-key csr client-01 /CN=device-01 -o renew.csr
+```
+
+Use the issuing CA for your device. For this test, sign with the original test CA in the second computer terminal as your regular user. On Windows with a default Git installation, first run `set "PATH=%ProgramFiles%\Git\usr\bin;%ProgramFiles%\Git\mingw64\bin;%PATH%"` in that Command Prompt. Stop on any error.
+
+```bash
+scp debian@BOARD_IP:tee-demo/renew.csr .
+echo extendedKeyUsage=clientAuth>renew.ext
+openssl x509 -req -in renew.csr -CA certs/ca.crt -CAkey certs/ca.key -days 365 -extfile renew.ext -out new.crt
+openssl verify -purpose sslclient -CAfile certs/ca.crt new.crt
+openssl x509 -in new.crt -noout -subject -serial -enddate
+```
+
+Check the certificate identity, new serial number, validity and server authorization. In the same computer terminal, send the single new PEM device certificate and script.
+
+```bash
+scp new.crt update-cert.sh debian@BOARD_IP:tee-demo/
+```
+
+Pause other certificate writers. On the board as `debian` in `~/tee-demo`, pass the key name, new certificate, trusted device CA and current local certificate, in that order.
+
+```bash device
+bash update-cert.sh client-01 new.crt ca.crt device.crt
+```
+
+The test uses the same CA for both ends. If they differ, pass the device issuer's CA to the update script and keep the server CA for `curl --cacert`. The script checks trust, validity, purpose, key pairing and the current certificate. It saves the current certificate as `device.crt.bak`, updates the token and reads the certificate back before updating `device.crt`.
+
+Reload the certificate and repeat [the certificate check and connection](#connect-with-mutual-tls). Check the new serial number and HTTP `200` before archiving the backup. The script refuses to overwrite it. If interrupted, keep the backup and compare the token and file fingerprints before restoring either copy. A previous certificate is usable only if it still matches the key, remains valid and the server accepts it. Stop the test server with Ctrl+C in the first computer terminal when finished.
+
+The Core67-EVM also completed certificate renewal and restoration of the previous certificate. Check server acceptance before using a restored device identity.
+
+### Other key operations
+
+Encrypted import, on-board key generation and signing were verified on the Core67-EVM. On the board as `debian`, use `tee-key COMMAND -h` to see options. `tee-key new client-02 /CN=device-02` generates a key on the device and writes a certificate signing request. For encrypted import, use `tee-key transport` on the board, verify the public transport key, then run `bash tee-encrypt transport.pem certs/device.key device.enc` on a trusted Linux computer with the SDK helper. Transfer the encrypted file to the same board for import.
+
+A [factory reset](/docs/core67/system-configuration/storage-and-boot/#factory-reset) preserves keys and certificates inside OP-TEE. Restore the references, trusted CA files and application settings to use the same identity. The administrative command `sudo tee-key reset` permanently erases the entire key store.
 
 ## Related pages
 

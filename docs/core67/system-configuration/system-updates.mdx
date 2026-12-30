@@ -86,6 +86,8 @@ The new slot is confirmed only when setup is complete, the mounts work and dm-ve
 
 `sudo somctl status` shows the firmware version and the RAUC status together.
 
+If the new image includes `tee-key`, [check OP-TEE access after the update](/docs/core67/application-development/build-applications/#check-the-board). A confirmed slot can still use group memberships from the previous installation.
+
 ## Rollback
 
 Rollback is automatic. If the new slot cannot be confirmed, the next boot returns to the previous slot after three unconfirmed attempts. No manual command is needed.
@@ -101,6 +103,8 @@ The shared loader and the user data are not rolled back. Which data an update ke
 | `/audit` | Kept |
 | Root file system of the inactive slot | Replaced by the bundle |
 | Shared loader (`loader` partition) | Replaced only when the bundle has a higher `LOADER_VERSION` |
+
+To erase `/userdata` while keeping the current firmware on a supported image, see [Factory reset](/docs/core67/system-configuration/storage-and-boot/#factory-reset). Back up your data off the board first.
 
 ## If the update is rejected
 
